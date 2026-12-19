@@ -1,10 +1,10 @@
-![Meeting Copilot · 开会时的专家模拟器。你负责听懂业务，它负责记住分母。](docs/cover.svg)
+![懂王 · Meeting Copilot · 开会时的专家模拟器。你负责听懂业务，它负责记住分母。](docs/cover.svg)
 
-# Meeting Copilot
+# 懂王 · Meeting Copilot
 
 **给投资人、研究员，以及所有在会上点完头才发现有问题的人。**
 
-[🦉 来模拟一轮](https://lizziexinyangcai-max.github.io/meeting-copilot/#try) · [下载源码](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/latest) · [第一次开会](#五分钟开场) · [完整手册](GUIDE.md) · [Windows 预览版](WINDOWS.md) · [更新日志](CHANGELOG.md) · [English](README.en.md)
+[🦉 来模拟一轮](https://lizziexinyangcai-max.github.io/meeting-copilot/#try) · [下载应用](#下载安装) · [第一次开会](#五分钟开场) · [完整手册](GUIDE.md) · [Windows 预览版](WINDOWS.md) · [更新日志](CHANGELOG.md) · [English](README.en.md)
 
 > **创始人**　我们的客户续约率有 95%。
 >
@@ -16,7 +16,7 @@
 
 这是一个虚构的尽调片段。第一问能写在提纲里，**第二问得先听完回答**。
 
-Meeting Copilot 把逐字稿、笔记和你选中的材料放在同一个本地工作台里。开启实时分析后，它会根据对话更新追问，标出信息缺口，并把引用留给你回查。问不问、怎么问，麦克风在你手里。
+懂王把逐字稿、笔记和你选中的材料放在同一个本地工作台里。开启实时分析后，它会根据对话更新追问，标出信息缺口，并把引用留给你回查。问不问、怎么问，麦克风在你手里。
 
 ## 一场会，三次救场
 
@@ -28,7 +28,23 @@ Meeting Copilot 把逐字稿、笔记和你选中的材料放在同一个本地�
 
 还能做中英双语记录、双音源分轨、外放回声消除和会后录音导入。音色识别是可选项，短句和多人同时讲话时请回听确认。
 
+## 下载安装
+
+**v1.3.1 · 无需编译，也无需安装 Node.js。** 请先退出旧版，升级前在设置中备份会议。已在用源码版的用户可以继续沿用固定启动器。
+
+| 系统 | 下载 | 如何打开 |
+| --- | --- | --- |
+| macOS 15+ · Apple 芯片 | [下载 DMG](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/Meeting-Copilot-1.3.1-macOS-arm64.dmg) | 打开磁盘镜像，拖入「应用程序」 |
+| macOS 15+ · Intel | [下载 DMG](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/Meeting-Copilot-1.3.1-macOS-x64.dmg) | 若不确定芯片，请查看苹果菜单中的「关于本机」 |
+| Windows 10 / 11 x64 预览版 | [下载安装程序](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/Meeting-Copilot-1.3.1-Windows-x64-Setup.exe) · [便携版 ZIP](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/Meeting-Copilot-1.3.1-Windows-x64.zip) | 双击 Setup.exe，或全部解压便携版后运行 Meeting Copilot.exe |
+
+Mac 版采用临时签名，未经 Apple 公证。Windows 版没有发布者签名。首次打开可能出现安全提示，请核对下载来源及 [SHA-256 校验清单](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/SHA256SUMS.txt)，遵循设备安全策略。Windows 实机双轨录音待验证。[安装与权限](GUIDE.md#安装与启动) · [Windows 指南](WINDOWS.md)
+
 ## 五分钟开场
+
+<details>
+<summary>开发者从源码构建（已下载安装包可跳过）</summary>
+
 
 [首个公开版本](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/tag/v1.3.0) 提供源码。准备 **Node.js 24** 和 npm，从 [Releases](https://github.com/lizziexinyangcai-max/meeting-copilot/releases) 下载 Source code (zip) 并解压，在项目根目录运行下列命令。
 
@@ -43,9 +59,11 @@ npm run setup:electron
 npm start
 ```
 
+</details>
+
 1. 先选「线下面谈」，新建一场敏感会议。征得同意后试录 30 秒，结束并回听。**本地录音和笔记无需 API Key。**
 2. 想要实时追问，在「设置」配置语音转写和文字模型，比如豆包语音和 DeepSeek。新建非敏感会议，勾选实时转写，在「核心摘要」确认分析范围。
-3. 线上会议选「双音源」。需要按音色区分发言人时，退出应用，运行 `npm run setup:speakers`，再执行 `npm start`。
+3. 线上会议选「双音源」。公开安装包使用转写服务的发言人标签，可在逐字稿中手动改名。本机音色模型为[源码版可选组件](GUIDE.md#实时摘要发言人翻译和尽调问题)。
 
 **已经有录音？** 选择「已有录音」，可以先保存到本机。豆包文件识别与实时转写的服务权限可不同，直传仍待已授权账户完整验证。[文件转写说明](GUIDE.md#豆包会后文件识别)
 

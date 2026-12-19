@@ -1,14 +1,20 @@
-# Meeting Copilot
+# 懂王 · Meeting Copilot
 
 **The meeting expert simulator.** When someone says “95% retention”, ask about the denominator. Then ask how much revenue the missing customer took with them.
 
-[Try the interactive examples](https://lizziexinyangcai-max.github.io/meeting-copilot/#try) · [Source releases](https://github.com/lizziexinyangcai-max/meeting-copilot/releases) · [简体中文](README.md) · [Privacy and security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
+[Try the interactive examples](https://lizziexinyangcai-max.github.io/meeting-copilot/#try) · [Releases](https://github.com/lizziexinyangcai-max/meeting-copilot/releases) · [简体中文](README.md) · [Privacy and security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
 A local-first desktop workspace for investment interviews and due diligence. Record the microphone and system output on separate tracks, write notes, review a transcript, and follow evidence back to the audio. Optional services provide transcription, translation, two-minute summaries and follow-up questions. The desktop interface is currently in Simplified Chinese.
 
+## Download the desktop app
+
+**v1.3.1** · No compiler or Node.js required. On macOS 15 or newer, select [Apple silicon](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/Meeting-Copilot-1.3.1-macOS-arm64.dmg) or [Intel](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/Meeting-Copilot-1.3.1-macOS-x64.dmg) and drag the app into Applications. On Windows 10/11 x64, use the [per-user installer](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/Meeting-Copilot-1.3.1-Windows-x64-Setup.exe) or [portable ZIP](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/Meeting-Copilot-1.3.1-Windows-x64.zip).
+
+The Mac app is ad hoc signed and not notarized. The Windows build has no publisher signature. Check the origin and [SHA-256 hashes](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/SHA256SUMS.txt) before installing. Public builds use transcription-provider speaker labels. The local speaker model remains optional for source builds.
+
 ## Windows 10/11 x64 preview
 
-Extract the entire ZIP, then launch `Meeting Copilot.exe`. This unsigned preview still needs Windows hardware validation. From source use Node.js 24 x64, `npm ci`, `npm run setup:electron`, optional `npm run setup:speakers`, then `npm run start:win`. Build a portable archive with `npm run package:win`. The library stays in `%LOCALAPPDATA%\\Meeting Copilot`. [Windows guide](WINDOWS.md).
+For the portable version, extract the entire ZIP, then launch `Meeting Copilot.exe`. This unsigned preview still needs Windows hardware validation. From source use Node.js 24 x64, `npm ci`, `npm run setup:electron`, optional `npm run setup:speakers`, then `npm run start:win`. Build a portable archive with `npm run package:win`. The library stays in `%LOCALAPPDATA%\Meeting Copilot`. [Windows guide](WINDOWS.md).
 
 ## Install from source on macOS
 

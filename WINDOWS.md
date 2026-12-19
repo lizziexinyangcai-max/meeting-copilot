@@ -1,10 +1,16 @@
-# Meeting Copilot · Windows 预览版
+# 懂王 · Meeting Copilot · Windows 预览版
 
 面向 Windows 10 / 11 x64（Intel 或 AMD 64 位）。此包尚未进行 Windows 实机录音验收，也没有项目发布者的代码签名。首次试用请用非敏感内容并保留备用录音。请从可信来源获取完整压缩包，遵循设备安全策略，无需管理员权限。
 
+## 下载 v1.3.1
+
+[安装版 EXE](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/Meeting-Copilot-1.3.1-Windows-x64-Setup.exe) · [便携版 ZIP](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/Meeting-Copilot-1.3.1-Windows-x64.zip) · [校验文件](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/SHA256SUMS.txt)
+
+推荐安装版。退出正在运行的旧版，双击安装文件，安装到当前用户的本机程序目录。完成后从开始菜单启动。卸载时在「设置 → 应用」中选择 Meeting Copilot，会议资料和凭据仍保留在当前 Windows 账户中。无需编译。便携版请按下方第一步启动。
+
 ## 首次启动
 
-1. 选择「全部解压」，把整个 Meeting Copilot 文件夹放在本机可写、可信的位置。双击里面的 `Meeting Copilot.exe`，保留旁边的 DLL、locales 和 resources。无需安装 Node.js。更新前退出应用，将新版完整解压至新文件夹。
+1. 仅便携版需要此步骤。选择「全部解压」，把整个 Meeting Copilot 文件夹放在本机可写、可信的位置。双击里面的 `Meeting Copilot.exe`，保留旁边的 DLL、locales 和 resources。无需安装 Node.js。更新前退出应用，将新版完整解压至新文件夹。
 2. 打开「会前检查」。线下面谈选「仅麦克风」，只听远端选「仅系统音频」。自己也要发言时选「双音源」。打开 Windows 设置，搜索「麦克风隐私」，允许桌面应用访问麦克风。
 3. 让会议软件使用系统默认播放设备。系统音频使用 [Electron 回环](https://www.electronjs.org/docs/latest/api/session#sessetdisplaymediarequesthandlerhandler-opts)，会包含通知、音乐和其他应用的声音。连接时会短暂请求屏幕共享，随后停止视频轨，录音不保存画面。另行点击截图才保存截图。录音前请取得参会者同意。
 4. 首次试录建议先不开转写。播放一段语音，自己同时说话，暂停后继续，结束并分别回听两轨。外放时开启回声消除，重复收音严重时可改用耳机。换耳机或扬声器后请重新试录。录音时关闭窗口会最小化，结束录音后可退出。请勿让电脑进入睡眠。
@@ -16,7 +22,7 @@
 - 密钥文件由 [Electron safeStorage](https://www.electronjs.org/docs/latest/api/safe-storage) 使用 Windows 账户加密，无法直接从 Mac 复制。会议库和备份没有整体加密，请保护电脑账户和磁盘。
 - 无系统声音时，确认系统默认输出正在播放、没有静音，会议软件也使用相同输出。远程桌面、虚拟设备和受保护媒体可能无法录制。无麦克风时检查隐私开关、输入设备和占用情况。
 - 16 kHz 单声道 16 位 PCM WAV 可以直接导入。其他录音通过本机 Windows 媒体组件转换，可用格式取决于已安装的解码器。图片及 PDF 通过系统 OCR 识别，受系统语言包影响，PDF 每份最多 30 页，复杂材料请拆分。转换和识别需要系统 Windows PowerShell 5.1 及对应的 Windows 组件，组织策略可能限制使用。请勿关闭安全策略。可改用标准 WAV、TXT 或 DOCX。
-- 若本地音色分析不可用，检查是否完整解压、是否包含模型及 Windows x64 运行库。语音服务的发言人标签仍可使用。反馈时用会前检查中的诊断报告，不要附会议资料或密钥。
+- 公开安装版和便携版未内置可选音色模型，使用语音服务的发言人标签，可手动更正姓名。反馈时用会前检查中的诊断报告，不要附会议资料或密钥。
 
 ## 从源码运行
 

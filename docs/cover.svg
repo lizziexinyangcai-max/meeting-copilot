@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1220 460" role="img" aria-labelledby="title">
-  <title id="title">Meeting Copilot · 开会时的专家模拟器。一只戴着圆眼镜的猫头鹰正在核对会议里的数字。</title>
+  <title id="title">懂王 · Meeting Copilot · 开会时的专家模拟器。一只戴着圆眼镜的猫头鹰正在核对会议里的数字。</title>
   <view id="owl" viewBox="670 0 550 460"/>
   <defs>
     <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 2h2" stroke="#153d32" stroke-width="2" opacity=".32"/></pattern>
@@ -11,7 +11,7 @@
       <rect width="43" height="43" rx="13" fill="#163c32"/>
       <path d="M10 20v5m6-12v17m6-21v26m6-20v14m6-10v6" stroke="#ddf88a" stroke-width="3.5" stroke-linecap="round"/>
     </g>
-    <text x="116" y="87" font-size="33" font-weight="bold" letter-spacing="-1">Meeting Copilot</text>
+    <text x="116" y="87" font-size="33" font-weight="bold" letter-spacing="-1">懂王 · Meeting Copilot</text>
     <path d="M58 292q176-17 375-4" stroke="#c4ea67" stroke-width="33" fill="none"/>
     <text x="50" y="209" font-size="86" font-weight="900" letter-spacing="-3">开会时的</text>
     <text x="50" y="308" font-size="86" font-weight="900" letter-spacing="-3">专家模拟器<tspan fill="#ef683e">。</tspan></text>

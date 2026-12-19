@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Meeting Copilot 是面向投资尽调的本地优先会议工作台。分轨录音、转写、按材料追问、从纪要回听原话。">
+<meta name="description" content="懂王 Meeting Copilot 是面向投资尽调的本地优先会议工作台。分轨录音、转写、按材料追问、从纪要回听原话。">
 <meta name="theme-color" content="#f9f7ec">
-<title>Meeting Copilot · 开会时的专家模拟器</title>
+<title>懂王 · Meeting Copilot · 开会时的专家模拟器</title>
 <link rel="stylesheet" href="site.css">
 <script defer src="site.js"></script>
 </head>
 <body>
 <header class="wrap">
-  <a class="brand" href="#top"><svg width="38" height="38" viewBox="0 0 42 42" aria-hidden="true"><rect width="42" height="42" rx="12" fill="#163c32"/><path d="M9 19v5m6-12v17m6-21v26m6-20v14m6-10v6" stroke="#ddf88a" stroke-width="3.5" stroke-linecap="round"/></svg>Meeting Copilot</a>
-  <nav aria-label="主页"><a href="#try">练习追问</a><a href="#start">安装</a><a data-git="" href="https://github.com/lizziexinyangcai-max/meeting-copilot">GitHub ↗</a></nav>
+  <a class="brand" href="#top"><svg width="38" height="38" viewBox="0 0 42 42" aria-hidden="true"><rect width="42" height="42" rx="12" fill="#163c32"/><path d="M9 19v5m6-12v17m6-21v26m6-20v14m6-10v6" stroke="#ddf88a" stroke-width="3.5" stroke-linecap="round"/></svg><strong>懂王</strong><span>Meeting Copilot</span></a>
+  <nav aria-label="主页"><a href="#try">练习追问</a><a href="#start">安装指南</a><a data-git="" href="https://github.com/lizziexinyangcai-max/meeting-copilot">GitHub ↗</a></nav>
 </header>
 <main id="top">
   <section class="hero wrap">
@@ -20,7 +20,12 @@
       <p class="label"><span></span> 尽调会议助手　/　LOCAL FIRST</p>
       <h1>开会时的<br><mark>专家模拟器</mark><b>。</b></h1>
       <p class="lead">你负责听懂业务，它负责记住分母。<br>把录音、逐字稿和手里的 BP 放在一起，<br class="wide">让下一个问题接得上刚才那句话。</p>
-      <div class="actions"><a class="primary" href="#try">来，模拟一轮 <span>↓</span></a><a class="plain" href="#start">从源码安装 ↗</a></div>
+      <div class="downloads" aria-label="下载 Meeting Copilot 1.3.1">
+        <a href="https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/Meeting-Copilot-1.3.1-macOS-arm64.dmg"><span>下载 Mac 版<small>Apple 芯片 · macOS 15+</small></span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+        <a href="https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/Meeting-Copilot-1.3.1-Windows-x64-Setup.exe"><span>下载 Windows 版<small>10 / 11 · x64 预览版</small></span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+      </div>
+      <p class="alternates"><a href="https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/Meeting-Copilot-1.3.1-macOS-x64.dmg">Intel Mac 下载 ↓</a><a href="#start">怎么选版本？</a><a href="#try">来，模拟一轮 ↓</a></p>
+      <p class="status">v1.3.1 · Mac 未公证，Windows 未签名。<a href="https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/SHA256SUMS.txt">校验文件</a></p>
     </div>
     <figure><img src="cover.svg#owl" width="550" height="460" alt="一只拿铅笔核对数据的猫头鹰，戴着圆眼镜，眉头紧锁。"><figcaption>首席追问官　/　分母去哪儿了？</figcaption></figure>
   </section>
@@ -50,18 +55,22 @@
       <article><em>会后</em><h3>「谁说的？」点回去听。</h3><p>从引用回到发言，核对上下文，修正名字再导出 Word。飞书同步按需开启。</p></article>
     </div>
   </section>
-  <section class="start wrap" id="start">
-    <div><p class="label">03　/　从源码开始</p><h2>先试录，再开会。</h2>
-      <p>准备 Node.js 24。macOS 15+ 还需 Xcode 命令行工具。Windows 10 / 11 x64 为预览版，实机录音待验收。</p>
+  <section class="start wrap" id="start" aria-labelledby="install-title">
+    <div><p class="label">03　/　安装指南</p><h2 id="install-title">下载，安装，试录。</h2>
+      <p><strong>Mac</strong>　从苹果菜单打开「关于本机」。显示 Apple M 系列就选 Apple 芯片版，显示 Intel 就选 Intel 版。两者均需 macOS 15 及以上。打开 DMG，把 Meeting Copilot 拖进「应用程序」。</p>
+      <p><strong>Windows</strong>　适用于 Windows 10 / 11 的 Intel 或 AMD 64 位电脑。双击安装程序，完成后从开始菜单打开。用便携版请先全部解压，再打开 Meeting Copilot.exe。</p>
       <a class="plain" data-git="/blob/main/GUIDE.md" href="https://github.com/lizziexinyangcai-max/meeting-copilot/blob/main/GUIDE.md">完整手册 ↗</a>　<a class="plain" data-git="/blob/main/WINDOWS.md" href="https://github.com/lizziexinyangcai-max/meeting-copilot/blob/main/WINDOWS.md">Windows 指南 ↗</a>
     </div>
-    <div class="code"><p>下载并解压源码，在项目根目录运行</p>
-      <pre><code>npm ci
-npm run setup:electron
-npm start</code></pre>
-      <a data-git="/releases" href="https://github.com/lizziexinyangcai-max/meeting-copilot/releases">查看源码版本 <span>↗</span></a></div>
+    <div class="versions"><p>懂王 · Meeting Copilot　/　v1.3.1</p>
+      <a href="https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/Meeting-Copilot-1.3.1-macOS-arm64.dmg">Mac · Apple 芯片<span>DMG ↓</span></a>
+      <a href="https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/Meeting-Copilot-1.3.1-macOS-x64.dmg">Mac · Intel<span>DMG ↓</span></a>
+      <a href="https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/Meeting-Copilot-1.3.1-Windows-x64-Setup.exe">Windows · 安装版<span>EXE ↓</span></a>
+      <a href="https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/Meeting-Copilot-1.3.1-Windows-x64.zip">Windows · 便携版<span>ZIP ↓</span></a>
+      <a class="plain" href="https://github.com/lizziexinyangcai-max/meeting-copilot/releases/tag/v1.3.1">发布说明与源码 ↗</a>
+    </div>
+    <p class="security">首次启动可能出现安全提示。Mac 版采用临时签名，未经 Apple 公证，Windows 版没有发布者签名。请核对来源和 <a href="https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/SHA256SUMS.txt">SHA-256 校验值</a>，遵循设备安全策略。Windows 仍在预览阶段，开会前请试录并分别回听两条音轨。公开版使用转写服务的发言人标签。</p>
   </section>
   <aside class="wrap"><strong>有些话，留在屋里。</strong> 本地录音和笔记无需密钥。录音前请先征得同意。敏感会议可关闭外部转写与 AI。启用云服务会发送相应内容，也可能计费。<a data-git="/blob/main/SECURITY.md" href="https://github.com/lizziexinyangcai-max/meeting-copilot/blob/main/SECURITY.md">了解数据边界 ↗</a></aside>
 </main>
-<footer class="wrap"><strong>Meeting Copilot</strong><span>Apache-2.0　·　严谨尽调，适度点头。</span><a href="#top">回到顶部 ↑</a></footer>
+<footer class="wrap"><strong>懂王 · Meeting Copilot</strong><span>Apache-2.0　·　严谨尽调，适度点头。</span><a href="#top">回到顶部 ↑</a></footer>
 </body></html>

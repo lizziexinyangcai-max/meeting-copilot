@@ -1,4 +1,4 @@
-# Meeting Copilot 使用手册
+# 懂王 · Meeting Copilot 使用手册
 
 [返回项目首页](README.md) · [版本记录](CHANGELOG.md)
 
@@ -6,7 +6,7 @@
 
 Meeting Copilot 是面向个人 VC / PE 投资会议的本地优先桌面工作台。创建会议后，可以录音或导入录音、写 Markdown 笔记、校正逐字稿、生成带原文引用的纪要，并按项目、星标或全文搜索回查记录。
 
-**Windows 10/11 x64 预览版**　完整解压后双击 `Meeting Copilot.exe`。请先查看 [Windows 使用、源码构建与实机验收](WINDOWS.md)。以下原生启动器及权限步骤适用于 Mac。
+**Windows 10/11 x64 预览版**　可选择安装程序或便携版。请先查看 [Windows 使用、源码构建与实机验收](WINDOWS.md)。以下原生启动器及权限步骤适用于 Mac。
 
 **快速开始**　[安装与启动](#安装与启动) · [第一次会议](#第一次会议) · [会后文件识别](#豆包会后文件识别) · [数据边界](SECURITY.md) · [参与开发](CONTRIBUTING.md)
 
@@ -56,11 +56,17 @@ Meeting Copilot 是面向个人 VC / PE 投资会议的本地优先桌面工作�
 
 ### 已打包应用
 
-1. 若已自行构建安装包，请在对应架构的 Mac 上解压 `outputs/` 内的 ZIP。源码用户直接按下方「本机固定启动器」安装。
-2. 打开 `Meeting Copilot.app`。
-3. 如 macOS 提示无法验证开发者，在 Finder 中发起打开后，到「系统设置 → 隐私与安全性」检查该应用的「仍要打开」选项，并核对应用来自本项目。本地包使用临时签名，尚未做 Apple 公证。
+1. 查看苹果菜单中的「关于本机」，下载对应的 [Apple 芯片版](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/Meeting-Copilot-1.3.1-macOS-arm64.dmg) 或 [Intel 版](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/Meeting-Copilot-1.3.1-macOS-x64.dmg)。打开 DMG，将 Meeting Copilot 拖入「应用程序」。系统里显示的应用名是 Meeting Copilot。已经使用本机固定启动器的用户可以继续原有更新方式，避免同时开启两个版本。
+2. 弹出磁盘镜像，从「应用程序」打开 Meeting Copilot。升级前请备份会议并退出旧版。
+3. 公开安装包使用临时签名，尚未通过 Apple 公证。首次启动可能显示安全提示。请核对官方来源和 [校验值](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/SHA256SUMS.txt)，参阅 [Apple 的应用安全说明](https://support.apple.com/zh-cn/102445)，遵循设备管理策略。遇到受损或恶意软件警告请停止安装。
 
 需要 macOS 15 或更新版本。已在 Apple Silicon 和 macOS 26.6.2 上构建。首次打开不需要账号或 API Key。
+
+### 校验下载
+
+在下载文件夹中，Mac 使用 `shasum -a 256 文件名.dmg`，Windows PowerShell 使用 `Get-FileHash .\文件名.exe`。将文件名替换成实际下载的文件，对比校验清单中同名文件的完整 SHA-256。若结果不同请勿安装。
+
+公开安装版使用语音服务的发言人标签，本机音色模型为源码构建选项。
 
 ### 本机固定启动器
 
