@@ -11,7 +11,9 @@ try{
   if(process.argv.includes('--aa-live'))args.push('--smoke-aa-live')
   if(process.argv.includes('--public-only'))args.push('--smoke-public-only')
   if(process.argv.includes('--public-live'))args.push('--smoke-public-live')
-  if(process.argv.includes('--installed')){
+  if(process.env.MC_TEST_EXECUTABLE){
+    execFileSync(resolve(process.env.MC_TEST_EXECUTABLE),args,{timeout:80000})
+  }else if(process.argv.includes('--installed')){
     const app=join(homedir(),'Applications/Meeting Copilot.app')
     const config=JSON.parse(readFileSync(join(app,'Contents/Resources/app/launcher.json'),'utf8'))
     assert.equal(config.entry,resolve('dist/main.cjs'),'启动器指向其他目录')

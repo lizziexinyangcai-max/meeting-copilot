@@ -26,7 +26,7 @@ if(!paths.includes(manifest))throw Error('缺少源码清单')
 if(!paths.includes('LICENSE'))console.warn('尚未选择项目许可证。此包供本地审阅。')
 for(const path of paths){
   if(!/^[\w./-]+$/.test(path)||path.split('/').some(s=>!s||s==='.'||s==='..')||!regular(path))throw Error('文件路径无效 '+path)
-  if(!/^(?:(?:src|native|tests|scripts)\/[\w./-]+\.(?:ts|tsx|js|cjs|mjs|swift|css|html|command)|public\/recorder\.js|scripts\/audio-probe\/package\.json|tests\/fixtures\/meeting-replay\.json|scripts\/public-files\.txt|\.github\/(?:workflows\/checks\.yml|ISSUE_TEMPLATE\/bug_report\.md|PULL_REQUEST_TEMPLATE\.md)|\.gitignore|\.nvmrc|(?:README(?:\.en)?|CHANGELOG|GUIDE|WINDOWS|WEB|CONTRIBUTING|SECURITY)\.md|docs\/(?:cover\.svg|site\.js|site\.css|index\.html)|NOTICE|LICENSE|package(?:-lock)?\.json|tsconfig\.json|index\.html)$/.test(path))throw Error('未认可的文件类型 '+path)
+  if(!/^(?:(?:src|native|tests|scripts)\/[\w./-]+\.(?:ts|tsx|js|cjs|mjs|swift|css|html|command|nsi)|public\/recorder\.js|scripts\/audio-probe\/package\.json|tests\/fixtures\/meeting-replay\.json|scripts\/saxes\.LICENSE|scripts\/public-files\.txt|\.github\/(?:workflows\/(?:checks|installers)\.yml|ISSUE_TEMPLATE\/bug_report\.md|PULL_REQUEST_TEMPLATE\.md)|\.gitignore|\.nvmrc|(?:README(?:\.en)?|CHANGELOG|GUIDE|WINDOWS|WEB|CONTRIBUTING|SECURITY)\.md|docs\/(?:cover\.svg|site\.js|site\.css|index\.html)|NOTICE|LICENSE|package(?:-lock)?\.json|tsconfig\.json|index\.html)$/.test(path))throw Error('未认可的文件类型 '+path)
   const content=readFileSync(path)
   const text=new TextDecoder('utf-8',{fatal:true}).decode(content)
   if(content.includes(0)||blocked.some(pattern=>pattern.test(text)))throw Error('检测到可疑凭据、本机路径或二进制内容，请检查 '+path)

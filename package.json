@@ -1,7 +1,7 @@
 {
   "name": "meeting-copilot",
   "productName": "Meeting Copilot",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "license": "Apache-2.0",
   "private": true,
   "description": "Local-first meeting assistant for investment research and due diligence",
@@ -18,6 +18,8 @@
     "build:win": "node scripts/build.mjs --win",
     "start:win": "npm run build:win && electron dist-win",
     "package:win": "npm run build:win && node scripts/package-win.mjs",
+    "installer:mac": "node scripts/build.mjs --public && node scripts/package.mjs --dmg",
+    "installer:win": "node scripts/build.mjs --win --public && node scripts/package-win.mjs && node scripts/windows-installer.mjs",
     "package:mac": "npm run build && node scripts/package.mjs",
     "probe:audio": "node scripts/probe.mjs",
     "setup:speakers": "node scripts/speaker-model.mjs --download",

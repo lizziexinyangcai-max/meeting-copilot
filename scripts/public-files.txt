@@ -1,6 +1,7 @@
 .github/ISSUE_TEMPLATE/bug_report.md
 .github/PULL_REQUEST_TEMPLATE.md
 .github/workflows/checks.yml
+.github/workflows/installers.yml
 .gitignore
 .nvmrc
 CHANGELOG.md
@@ -33,7 +34,9 @@ scripts/build.mjs
 scripts/dependency-review.mjs
 scripts/desktop-launcher.cjs
 scripts/doctor.mjs
+scripts/installer.nsi
 scripts/native.mjs
+scripts/notices.mjs
 scripts/package-web.mjs
 scripts/package-win.mjs
 scripts/package.mjs
@@ -42,6 +45,7 @@ scripts/public-files.txt
 scripts/refresh-board.mjs
 scripts/release-check.mjs
 scripts/replay-meeting.mjs
+scripts/saxes.LICENSE
 scripts/source-review.mjs
 scripts/speaker-model.mjs
 scripts/start-web.command
@@ -52,6 +56,7 @@ scripts/test-transcript.mjs
 scripts/test-web.mjs
 scripts/verify-integrations.mjs
 scripts/verify-source.mjs
+scripts/windows-installer.mjs
 src/main/aa-board.ts
 src/main/aa-view.ts
 src/main/acceptance.ts

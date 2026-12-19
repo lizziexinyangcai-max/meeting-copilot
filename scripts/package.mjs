@@ -43,6 +43,9 @@ function prepare(stage) {
   }
 
   const dest = join(stage,'Contents/Resources/app')
+  for(const file of ['LICENSE','LICENSES.chromium.html']){
+    cpSync(resolve('node_modules/electron/dist',file),join(stage,'Contents/Resources',file==='LICENSE'?'Electron.LICENSE':file))
+  }
   if (probe) {
     cpSync('scripts/audio-probe',dest,{recursive:true})
     cpSync('public/recorder.js',join(dest,'recorder.js'))
@@ -87,7 +90,16 @@ if (local && existsSync(target)) {
     } else {
       rmSync(target,{recursive:true,force:true})
       execFileSync('/usr/bin/ditto',['--noextattr','--norsrc',stage,target])
-      if (!probe && !smoke && !args.includes('--open')) {
+      if (args.includes('--dmg')) {
+        const folder=join(staging,'Volume')
+        mkdirSync(folder)
+        renameSync(stage,join(folder,'Meeting Copilot.app'))
+        execFileSync('/bin/ln',['-s','/Applications',join(folder,'Applications')])
+        const image=join(directory,'Meeting-Copilot-'+version+'-macOS-'+process.arch+'.dmg')
+        execFileSync('/usr/bin/hdiutil',['create','-ov','-quiet','-format','UDZO','-volname','Meeting Copilot','-srcfolder',folder,image])
+        execFileSync('/usr/bin/hdiutil',['verify','-quiet',image])
+        console.log(image)
+      } else if (!probe && !smoke && !args.includes('--open')) {
         const zip = join(directory,'Meeting-Copilot-'+version+'-macOS-'+process.arch+'.zip')
         rmSync(zip,{force:true})
         execFileSync('/usr/bin/ditto',['-c','-k','--keepParent',stage,zip])

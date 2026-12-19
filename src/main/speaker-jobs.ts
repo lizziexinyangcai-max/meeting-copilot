@@ -23,7 +23,7 @@ export class SpeakerJobs {
   running(id:string){return !!this.state.get(id)?.running}
 
   refresh(id:string,rebuild=false):Promise<void>{
-    if(!this.enabled)return Promise.reject(Error('此版本未安装本机音色模型。请先运行 npm run setup:speakers 并重新构建。'))
+    if(!this.enabled)return Promise.reject(Error('此版本未附带本机音色模型。可沿用语音服务的发言人标签，或在逐字稿中手动修改。'))
     let state=this.state.get(id)
     if(rebuild&&state?.running)return state.running.then(()=>this.refresh(id,true))
     if(rebuild||!state){

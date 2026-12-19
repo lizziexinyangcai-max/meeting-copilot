@@ -1,0 +1,101 @@
+name: Build desktop installers
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: desktop-installers
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: macos-15, platform: macOS-arm64}
+          - {runner: macos-15-intel, platform: macOS-x64}
+          - {runner: windows-latest, platform: Windows-x64}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run release:check
+      - run: npm run typecheck
+      - name: Build and launch the mounted Mac image
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          npm run setup:electron
+          npm run installer:mac
+          test -f outputs/Meeting-Copilot-*-${{ matrix.platform }}.dmg
+          set -e
+          mount="$(mktemp -d)"
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount" outputs/Meeting-Copilot-*-macOS-*.dmg
+          trap 'hdiutil detach "$mount"' EXIT
+          app="$mount/Meeting Copilot.app"
+          codesign --verify --deep --strict "$app"
+          test -L "$mount/Applications"
+          test -f "$app/Contents/Resources/app/THIRD-PARTY-NOTICES.txt"
+          test ! -e "$app/Contents/Resources/app/speaker-model.onnx"
+          test ! -e "$app/Contents/Resources/app/launcher.json"
+          MC_TEST_EXECUTABLE="$app/Contents/MacOS/Electron" node scripts/test-setup.mjs --public-only --worklet
+      - name: Install and test the Windows application
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          choco install nsis --version=3.12.0 -y --no-progress
+          if ($LASTEXITCODE -ne 0) { throw "NSIS installation failed" }
+          npm run installer:win
+          if ($LASTEXITCODE -ne 0) { throw "Windows packaging failed" }
+          $setup = (Get-Item outputs/*-Setup.exe).FullName
+          $install = Start-Process -FilePath $setup -ArgumentList '/S' -PassThru -Wait
+          if ($install.ExitCode -ne 0) { throw "Installation failed" }
+          $dir = Join-Path $env:LOCALAPPDATA 'Programs/Meeting Copilot'
+          $env:MC_TEST_EXECUTABLE = Join-Path $dir 'Meeting Copilot.exe'
+          node scripts/test-setup.mjs --public-only --worklet
+          if ($LASTEXITCODE -ne 0) { throw "Startup failed" }
+          Set-Content (Join-Path $dir 'preserve.txt') 'test'
+          $uninstall = Start-Process -FilePath (Join-Path $dir 'Uninstall.exe') -ArgumentList '/S' -PassThru -Wait
+          if ($uninstall.ExitCode -ne 0 -or (Test-Path $env:MC_TEST_EXECUTABLE) -or !(Test-Path (Join-Path $dir 'preserve.txt'))) { throw "Uninstall check failed" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.platform }}
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error
+          path: |
+            outputs/Meeting-Copilot-*-macOS-*.dmg
+            outputs/Meeting-Copilot-*-Windows-x64-Setup.exe
+            outputs/Meeting-Copilot-*-Windows-x64.zip
+  draft:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+          path: release
+      - name: Attach exactly four verified downloads to an unpublished release
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          version=$(gh api "repos/$GITHUB_REPOSITORY/contents/package.json?ref=$GITHUB_SHA" --jq .content | base64 -d | jq -r .version)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          prefix="Meeting-Copilot-$version"
+          files=("$prefix-macOS-arm64.dmg" "$prefix-macOS-x64.dmg" "$prefix-Windows-x64-Setup.exe" "$prefix-Windows-x64.zip")
+          sha256sum "${files[@]}" > SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
+          gh release create "v$version" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Meeting Copilot $version" --notes "Desktop installers pending review." "${files[@]}" SHA256SUMS.txt
