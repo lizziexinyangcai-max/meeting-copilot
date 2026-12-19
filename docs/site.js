@@ -29,3 +29,37 @@ const project=location.pathname.split('/')[1]
 if(account&&/^[\w.-]+$/.test(project)){
   for(const link of document.querySelectorAll('[data-git]'))link.href='https://github.com/'+account+'/'+project+link.dataset.git
 }
+
+const tour=byId('features')
+const controls=tour.querySelectorAll('.tour-list button')
+function selectFeature(id,moveFocus=false,highlight=false){
+  for(const button of controls){
+    const panel=byId(button.getAttribute('aria-controls'))
+    button.setAttribute('aria-pressed',String(panel.id===id))
+    panel.hidden=panel.id!==id
+  }
+  byId('quote').classList.toggle('pointed',highlight)
+  if(moveFocus){
+    const target=highlight?byId('quote'):byId(id).querySelector('h3')
+    target.tabIndex=-1
+    target.focus({preventScroll:true})
+    byId(id).scrollIntoView({block:'nearest',behavior:'instant'})
+  }
+}
+for(const button of controls){
+  button.addEventListener('click',()=>selectFeature(button.getAttribute('aria-controls')))
+}
+for(const button of tour.querySelectorAll('[data-panel]')){
+  button.addEventListener('click',()=>selectFeature(button.dataset.panel,true))
+}
+for(const button of tour.querySelectorAll('[data-quote]')){
+  button.addEventListener('click',()=>selectFeature('transcript',true,true))
+}
+const bilingual=tour.querySelector('.switch')
+bilingual.addEventListener('click',()=>{
+  const translation=byId('translation')
+  translation.hidden=!translation.hidden
+  bilingual.setAttribute('aria-pressed',String(!translation.hidden))
+})
+selectFeature('transcript')
+tour.classList.add('interactive')

@@ -4,7 +4,7 @@
 
 **给投资人、研究员，以及所有在会上点完头才发现有问题的人。**
 
-[🦉 来模拟一轮](https://lizziexinyangcai-max.github.io/meeting-copilot/#try) · [下载应用](#下载安装) · [第一次开会](#五分钟开场) · [完整手册](GUIDE.md) · [Windows 预览版](WINDOWS.md) · [更新日志](CHANGELOG.md) · [English](README.en.md)
+[产品功能](https://lizziexinyangcai-max.github.io/meeting-copilot/#features) · [🦉 来模拟一轮](https://lizziexinyangcai-max.github.io/meeting-copilot/#try) · [下载应用](#下载安装) · [第一次开会](#五分钟开场) · [完整手册](GUIDE.md) · [Windows 预览版](WINDOWS.md) · [更新日志](CHANGELOG.md) · [English](README.en.md)
 
 > **创始人**　我们的客户续约率有 95%。
 >

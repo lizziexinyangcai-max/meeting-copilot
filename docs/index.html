@@ -12,26 +12,103 @@
 <body>
 <header class="wrap">
   <a class="brand" href="#top"><svg width="38" height="38" viewBox="0 0 42 42" aria-hidden="true"><rect width="42" height="42" rx="12" fill="#163c32"/><path d="M9 19v5m6-12v17m6-21v26m6-20v14m6-10v6" stroke="#ddf88a" stroke-width="3.5" stroke-linecap="round"/></svg><strong>懂王</strong><span>Meeting Copilot</span></a>
-  <nav aria-label="主页"><a href="#try">练习追问</a><a href="#start">安装指南</a><a data-git="" href="https://github.com/lizziexinyangcai-max/meeting-copilot">GitHub ↗</a></nav>
+  <nav aria-label="主页"><a href="#features">产品功能</a><a href="#try">练习追问</a><a href="#faq">使用与费用</a><a href="#start">安装指南</a><a data-git="" href="https://github.com/lizziexinyangcai-max/meeting-copilot">GitHub ↗</a></nav>
 </header>
 <main id="top">
   <section class="hero wrap">
     <div>
       <p class="label"><span></span> 尽调会议助手　/　LOCAL FIRST</p>
       <h1>开会时的<br><mark>专家模拟器</mark><b>。</b></h1>
-      <p class="lead">你负责听懂业务，它负责记住分母。<br>把录音、逐字稿和手里的 BP 放在一起，<br class="wide">让下一个问题接得上刚才那句话。</p>
+      <p class="lead">你负责听懂业务，它负责记住分母。<br>会中实时转写，对照 BP 提醒你追问。<br>会后生成纪要，点开引用就能回听原话。</p>
       <div class="downloads" aria-label="下载 Meeting Copilot 1.3.1">
         <a href="https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/Meeting-Copilot-1.3.1-macOS-arm64.dmg"><span>下载 Mac 版<small>Apple 芯片 · macOS 15+</small></span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
         <a href="https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/Meeting-Copilot-1.3.1-Windows-x64-Setup.exe"><span>下载 Windows 版<small>10 / 11 · x64 预览版</small></span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
       </div>
-      <p class="alternates"><a href="https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/Meeting-Copilot-1.3.1-macOS-x64.dmg">Intel Mac 下载 ↓</a><a href="#start">怎么选版本？</a><a href="#try">来，模拟一轮 ↓</a></p>
+      <p class="alternates"><a href="https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/Meeting-Copilot-1.3.1-macOS-x64.dmg">Intel Mac 下载 ↓</a><a href="#features">看看功能 ↓</a><a href="#try">来，模拟一轮 ↓</a></p>
       <p class="status">v1.3.1 · Mac 未公证，Windows 未签名。<a href="https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/SHA256SUMS.txt">校验文件</a></p>
     </div>
     <figure><img src="cover.svg#owl" width="550" height="460" alt="戴圆眼镜的猫头鹰穿着深蓝西装，系着垂到桌沿下的红领带，手里攥着铅笔。"><figcaption>首席追问官　/　分母去哪儿了？</figcaption></figure>
   </section>
+  <section class="tour" id="features" aria-labelledby="features-title">
+    <div class="wrap">
+      <div class="sechead">
+        <div><p class="label">01　/　产品功能</p><h2 id="features-title">从会前读 BP，<span>到会后查原话。</span></h2></div>
+        <p>跟着一场路演，看看懂王能做什么。<br>以下为虚构会议示例，不录音、不调用模型。</p>
+      </div>
+      <div class="tour-body">
+        <div class="tour-list" role="group" aria-label="选择工作台功能">
+          <button aria-pressed="false" aria-controls="materials"><span>01</span><strong>会前备课</strong><small>检索材料，整理会前简报</small></button>
+          <button aria-pressed="true" aria-controls="transcript"><span>02</span><strong>录音转写</strong><small>双轨录音，实时转写与英译中</small></button>
+          <button aria-pressed="false" aria-controls="summary"><span>03</span><strong>核心摘要</strong><small>每两分钟记录谁说了什么</small></button>
+          <button aria-pressed="false" aria-controls="questions"><span>04</span><strong>尽调追问</strong><small>对照材料，找到还没问清的事</small></button>
+          <button aria-pressed="false" aria-controls="minutes"><span>05</span><strong>纪要问答</strong><small>回查原话，导出 Word 或同步飞书</small></button>
+        </div>
+        <div class="sample">
+          <div class="sample-head"><span class="lights" aria-hidden="true"><i></i><i></i><i></i></span><b>白昼科技 · 项目路演</b><span>功能示意</span></div>
+          <div class="sample-content">
+            <section id="materials" aria-label="会前备课示例">
+              <h3>会前简报</h3>
+              <p class="explain">拖入商业计划书、财务表或上次的访谈笔记。选好要交给模型的片段，生成一份带引用的简报。也可以只用本地搜索。</p>
+              <div class="paper">
+                <div class="evidence"><b>材料披露</b><span>商业计划书.pdf · 第 8 页</span></div>
+                <p>客户续约率 <strong class="ink">95%</strong>，现有客户正在增购。</p>
+                <div class="evidence"><b>待核实</b><span>客户明细.xlsx · 续约表</span></div>
+                <p>表里只有到期客户数，没有到期合同金额。这个比例怎么算的？</p>
+              </div>
+              <button class="jump" data-panel="transcript">听听会上怎么说 <span>→</span></button>
+            </section>
+            <section id="transcript" aria-label="录音转写示例">
+              <h3>实时逐字稿</h3>
+              <p class="explain">麦克风和电脑声音分轨保存，外放时可消除回声。逐字稿自动跟随最新发言，上翻时暂停。开启英译中后，英文原话下方会显示译文。</p>
+              <div class="dialogue">
+                <div><time>03:16</time><p><b>创始人</b>我们的客户续约率有 95%。</p></div>
+                <div><time>03:28</time><p><b>投资人</b>按客户数，还是按合同金额？</p></div>
+                <div id="quote"><time>03:42</time><p><b>创始人</b><span lang="en">Nineteen out of twenty customers renewed.</span><span id="translation">20 家客户里，有 19 家续约了。</span></p></div>
+              </div>
+              <div class="sample-actions"><button class="switch" aria-pressed="true" aria-controls="translation">中英对照</button><button class="jump" data-panel="summary">看两分钟摘要 <span>→</span></button></div>
+            </section>
+            <section id="summary" aria-label="核心摘要示例">
+              <h3>核心摘要</h3>
+              <p class="explain">开启实时分析后，按两分钟的录音区间整理观点、数字和发言人。点击示例里的时间可查看对应原话，在应用里还能回听录音。</p>
+              <div class="paper">
+                <div class="evidence"><b>02:00 – 04:00</b><span>客户留存</span></div>
+                <p>投资人追问续约口径。创始人确认，95% 按客户数计算，20 家到期、19 家续约。<button class="cite" data-quote>查看原话 03:42 ↗</button></p>
+                <div class="evidence"><b>04:00 – 06:00</b><span>收入影响</span></div>
+                <p>创始人表示会后补发合同明细。流失客户的收入占比仍未确认。</p>
+              </div>
+              <button class="jump" data-panel="questions">接下来问什么？ <span>→</span></button>
+            </section>
+            <section id="questions" aria-label="尽调追问示例">
+              <h3>尽调问题</h3>
+              <p class="explain">结合刚才的发言和你授权的材料，提示缺失信息与口径冲突。你可以把问题标为已回答，或让它不再建议。</p>
+              <div class="paper">
+                <p class="done">✓　续约率是按客户数算的吗？</p>
+                <div class="evidence"><b>待追问</b><span>BP 第 8 页 · 发言 03:42</span></div>
+                <p><strong>没续的那一家，占去年收入的多少？</strong></p>
+                <p class="why">少了 5% 的客户，不一定只少 5% 的收入。</p>
+              </div>
+              <button class="jump" data-panel="minutes">带着这个问题看纪要 <span>→</span></button>
+            </section>
+            <section id="minutes" aria-label="纪要与问答示例">
+              <h3>纪要与问答</h3>
+              <p class="explain">套用自己的 Word 模板生成纪要，继续对会议内容提问。核对引用后导出文档，或在授权并确认后同步到飞书。</p>
+              <div class="paper">
+                <div class="evidence"><b>你问</b></div>
+                <p>能在投资备忘录里写「收入留存率 95%」吗？</p>
+                <div class="evidence"><b>回答</b></div>
+                <p>建议写「按客户数计算，续约率为 95%」。收入留存率还缺合同金额，等明细到齐再算。<button class="cite" data-quote>查看原话 03:42 ↗</button></p>
+              </div>
+              <button class="jump" data-panel="materials">回到会前材料 <span>↺</span></button>
+            </section>
+          </div>
+        </div>
+      </div>
+      <noscript>启用 JavaScript 可切换功能预览，当前页面也可直接阅读各项说明。</noscript>
+    </div>
+  </section>
   <section class="practice" id="try" aria-labelledby="trytitle">
     <div class="wrap">
-      <div class="sechead"><div><p class="label">01　/　模拟路演</p><h2 id="trytitle">听起来不错。然后呢？</h2></div><p>切换话题，试着追问两轮。<br>以下对话均为虚构示例，不调用模型。</p></div>
+      <div class="sechead"><div><p class="label">02　/　模拟路演</p><h2 id="trytitle">听起来不错。然后呢？</h2></div><p>切换话题，试着追问两轮。<br>以下对话均为虚构示例，不调用模型。</p></div>
       <div class="tabs" role="group" aria-label="选择话题"><button aria-pressed="true">续约率</button><button aria-pressed="false">大客户</button><button aria-pressed="false">技术壁垒</button></div>
       <div class="scene">
         <div class="speaking"><p class="speaker"><span class="dot"></span> 创始人 <span id="stamp">03:16</span></p>
@@ -40,23 +117,26 @@
         </div>
         <div class="note">
           <div aria-live="polite" aria-atomic="true"><p class="speaker" id="round">建议追问　01 / 02</p>
-          <p id="question">这个 95% 是按客户数算，还是按合同金额算？</p></div>
+          <p id="question">这个 95% 是按客户数，还是按合同金额？</p></div>
           <button id="next">听听对方怎么答 <span>→</span></button>
         </div>
       </div>
       <noscript>启用 JavaScript 可切换示例。安装和使用手册无需脚本。</noscript>
     </div>
   </section>
-  <section class="wrap timeline">
-    <p class="label">02　/　工作台</p><h2>散会后，少说一句「我记得」。</h2>
-    <div class="steps">
-      <article><em>会前</em><h3>看过 BP，也能找到第几页。</h3><p>选文件或授权资料目录，按项目检索。空手来开会也行，直接新建一场。</p></article>
-      <article><em>会中</em><h3>两分钟，记一笔。</h3><p>自己和电脑分轨录制。开启分析后，摘要跟着逐字稿更新。已回答的追问可以划掉。</p></article>
-      <article><em>会后</em><h3>「谁说的？」点回去听。</h3><p>从引用回到发言，核对上下文，修正名字再导出 Word。飞书同步按需开启。</p></article>
+  <section class="wrap faq" id="faq" aria-labelledby="faq-title">
+    <div><p class="label">03　/　使用与费用</p><h2 id="faq-title">开会之前，<br>你可能也想问。</h2><a class="plain" data-git="/blob/main/GUIDE.md" href="https://github.com/lizziexinyangcai-max/meeting-copilot/blob/main/GUIDE.md">查看使用手册 ↗</a></div>
+    <div class="answers">
+      <details open><summary>不配 API Key，能做什么？</summary><p>可以在本机录音、回听、写笔记、导入文件、搜索历史会议和备份。打开「敏感会议」会关闭外部转写与 AI。录音、笔记和索引默认留在电脑上，资料库与备份没有整体加密。使用云端转写或 AI 时，相应内容会发往你选定的服务，请先征得参会者同意。</p></details>
+      <details><summary>转写、翻译和纪要怎么收费？</summary><p>你自己选服务商、填密钥，费用直接付给服务商。比如用豆包转写，DeepSeek 生成纪要，也可以给翻译、问答分别选模型。设置中提供一键组合、模型优缺点和一小时费用估算。音轨数、调用频率和用量都会影响账单。</p><p>文字任务也可用本机 Ollama。应用内可查看 AA 模型排名百分位，无需另申请榜单密钥。打开榜单后，应用运行期间每天检查更新，离线时可查看上次结果。</p></details>
+      <details><summary>能分清谁在说话吗？</summary><p>双音源会把麦克风与系统声音分开保存。公开安装版沿用转写服务返回的发言人标签，可回听并手动改名。多人抢话或共用麦克风时可能分错。按音色匹配的本地模型是源码版的可选组件。</p></details>
+      <details><summary>已经散会了，手里只有录音怎么办？</summary><p>选「已有录音」导入，先存到本机，之后按需补转、校正逐字稿、生成纪要。豆包的文件识别可能需要单独开通，文件直传仍待完整验证，可选择流式补转。</p></details>
+      <details><summary>屏幕上的图表和硬盘里的 BP 也能用吗？</summary><p>可以单独拖入 PDF、PPTX、Excel 和图片，或只授权选定文件夹，随时撤销。手动截图后可在本机识别文字。需要视觉模型读图时，先检查图片、接收服务和发送范围，再确认发送。</p></details>
+      <details><summary>换台电脑，怎么找回上次的会议？</summary><p>同一台电脑可按项目、星标或全文搜索。换机时，先在旧电脑导出备份，再在新电脑恢复。恢复会替换目标资料库，请先备份。密钥留在原设备，新电脑上需重新配置。</p></details>
     </div>
   </section>
   <section class="start wrap" id="start" aria-labelledby="install-title">
-    <div><p class="label">03　/　安装指南</p><h2 id="install-title">下载，安装，试录。</h2>
+    <div><p class="label">04　/　安装指南</p><h2 id="install-title">下载，安装，试录。</h2>
       <p><strong>Mac</strong>　从苹果菜单打开「关于本机」。显示 Apple M 系列就选 Apple 芯片版，显示 Intel 就选 Intel 版。两者均需 macOS 15 及以上。打开 DMG，把 Meeting Copilot 拖进「应用程序」。</p>
       <p><strong>Windows</strong>　适用于 Windows 10 / 11 的 Intel 或 AMD 64 位电脑。双击安装程序，完成后从开始菜单打开。用便携版请先全部解压，再打开 Meeting Copilot.exe。</p>
       <a class="plain" data-git="/blob/main/GUIDE.md" href="https://github.com/lizziexinyangcai-max/meeting-copilot/blob/main/GUIDE.md">完整手册 ↗</a>　<a class="plain" data-git="/blob/main/WINDOWS.md" href="https://github.com/lizziexinyangcai-max/meeting-copilot/blob/main/WINDOWS.md">Windows 指南 ↗</a>
