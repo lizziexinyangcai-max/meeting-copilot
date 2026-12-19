@@ -1,4 +1,4 @@
-![懂王 · Meeting Copilot · 开会时的专家模拟器。你负责听懂业务，它负责记住分母。](docs/cover.svg)
+![懂王 · Meeting Copilot · 开会时的专家模拟器。你负责听懂业务，它负责记住分母。猫头鹰穿着深蓝西装，红领带垂过了桌沿。](docs/cover.svg)
 
 # 懂王 · Meeting Copilot
 
