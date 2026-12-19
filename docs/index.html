@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Meeting Copilot 是面向投资尽调的本地优先会议工作台。分轨录音、转写、按材料追问、从纪要回听原话。">
+<meta name="theme-color" content="#f9f7ec">
+<title>Meeting Copilot · 开会时的专家模拟器</title>
+<link rel="stylesheet" href="site.css">
+<script defer src="site.js"></script>
+</head>
+<body>
+<header class="wrap">
+  <a class="brand" href="#top"><svg width="38" height="38" viewBox="0 0 42 42" aria-hidden="true"><rect width="42" height="42" rx="12" fill="#163c32"/><path d="M9 19v5m6-12v17m6-21v26m6-20v14m6-10v6" stroke="#ddf88a" stroke-width="3.5" stroke-linecap="round"/></svg>Meeting Copilot</a>
+  <nav aria-label="主页"><a href="#try">练习追问</a><a href="#start">安装</a><a data-git="" href="https://github.com/lizziexinyangcai-max/meeting-copilot">GitHub ↗</a></nav>
+</header>
+<main id="top">
+  <section class="hero wrap">
+    <div>
+      <p class="label"><span></span> 尽调会议助手　/　LOCAL FIRST</p>
+      <h1>开会时的<br><mark>专家模拟器</mark><b>。</b></h1>
+      <p class="lead">你负责听懂业务，它负责记住分母。<br>把录音、逐字稿和手里的 BP 放在一起，<br class="wide">让下一个问题接得上刚才那句话。</p>
+      <div class="actions"><a class="primary" href="#try">来，模拟一轮 <span>↓</span></a><a class="plain" href="#start">从源码安装 ↗</a></div>
+    </div>
+    <figure><img src="cover.svg#owl" width="550" height="460" alt="一只拿铅笔核对数据的猫头鹰，戴着圆眼镜，眉头紧锁。"><figcaption>首席追问官　/　分母去哪儿了？</figcaption></figure>
+  </section>
+  <section class="practice" id="try" aria-labelledby="trytitle">
+    <div class="wrap">
+      <div class="sechead"><div><p class="label">01　/　模拟路演</p><h2 id="trytitle">听起来不错。然后呢？</h2></div><p>切换话题，试着追问两轮。<br>以下对话均为虚构示例，不调用模型。</p></div>
+      <div class="tabs" role="group" aria-label="选择话题"><button aria-pressed="true">续约率</button><button aria-pressed="false">大客户</button><button aria-pressed="false">技术壁垒</button></div>
+      <div class="scene">
+        <div class="speaking"><p class="speaker"><span class="dot"></span> 创始人 <span id="stamp">03:16</span></p>
+          <blockquote id="line">我们今年的客户续约率高达 95%。</blockquote>
+          <p id="source">会前材料 · BP 第 8 页只写了「续约率 95%」，没写统计口径。</p>
+        </div>
+        <div class="note">
+          <div aria-live="polite" aria-atomic="true"><p class="speaker" id="round">建议追问　01 / 02</p>
+          <p id="question">这个 95% 是按客户数算，还是按合同金额算？</p></div>
+          <button id="next">听听对方怎么答 <span>→</span></button>
+        </div>
+      </div>
+      <noscript>启用 JavaScript 可切换示例。安装和使用手册无需脚本。</noscript>
+    </div>
+  </section>
+  <section class="wrap timeline">
+    <p class="label">02　/　工作台</p><h2>散会后，少说一句「我记得」。</h2>
+    <div class="steps">
+      <article><em>会前</em><h3>看过 BP，也能找到第几页。</h3><p>选文件或授权资料目录，按项目检索。空手来开会也行，直接新建一场。</p></article>
+      <article><em>会中</em><h3>两分钟，记一笔。</h3><p>自己和电脑分轨录制。开启分析后，摘要跟着逐字稿更新。已回答的追问可以划掉。</p></article>
+      <article><em>会后</em><h3>「谁说的？」点回去听。</h3><p>从引用回到发言，核对上下文，修正名字再导出 Word。飞书同步按需开启。</p></article>
+    </div>
+  </section>
+  <section class="start wrap" id="start">
+    <div><p class="label">03　/　从源码开始</p><h2>先试录，再开会。</h2>
+      <p>准备 Node.js 24。macOS 15+ 还需 Xcode 命令行工具。Windows 10 / 11 x64 为预览版，实机录音待验收。</p>
+      <a class="plain" data-git="/blob/main/GUIDE.md" href="https://github.com/lizziexinyangcai-max/meeting-copilot/blob/main/GUIDE.md">完整手册 ↗</a>　<a class="plain" data-git="/blob/main/WINDOWS.md" href="https://github.com/lizziexinyangcai-max/meeting-copilot/blob/main/WINDOWS.md">Windows 指南 ↗</a>
+    </div>
+    <div class="code"><p>下载并解压源码，在项目根目录运行</p>
+      <pre><code>npm ci
+npm run setup:electron
+npm start</code></pre>
+      <a data-git="/releases" href="https://github.com/lizziexinyangcai-max/meeting-copilot/releases">查看源码版本 <span>↗</span></a></div>
+  </section>
+  <aside class="wrap"><strong>有些话，留在屋里。</strong> 本地录音和笔记无需密钥。录音前请先征得同意。敏感会议可关闭外部转写与 AI。启用云服务会发送相应内容，也可能计费。<a data-git="/blob/main/SECURITY.md" href="https://github.com/lizziexinyangcai-max/meeting-copilot/blob/main/SECURITY.md">了解数据边界 ↗</a></aside>
+</main>
+<footer class="wrap"><strong>Meeting Copilot</strong><span>Apache-2.0　·　严谨尽调，适度点头。</span><a href="#top">回到顶部 ↑</a></footer>
+</body></html>

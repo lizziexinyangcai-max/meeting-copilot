@@ -1,0 +1,13 @@
+Meeting Copilot
+Copyright 2026 Meeting Copilot contributors
+
+The project source and original artwork are licensed under Apache-2.0.
+Third-party packages, optional models and data retain their own terms.
+
+ArtificialWatch Bench Index, ArtificialWatch, 2026-12-18
+https://artificialwatch.com/benchmarks
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+The bundled snapshot selects the AA percentile column, filters models
+and sorts them. The application can refresh the same extract from
+the public feed. This dataset is not relicensed under Apache-2.0.
