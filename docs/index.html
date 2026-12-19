@@ -12,7 +12,7 @@
 <body>
 <header class="wrap">
   <a class="brand" href="#top"><svg width="38" height="38" viewBox="0 0 42 42" aria-hidden="true"><rect width="42" height="42" rx="12" fill="#163c32"/><path d="M9 19v5m6-12v17m6-21v26m6-20v14m6-10v6" stroke="#ddf88a" stroke-width="3.5" stroke-linecap="round"/></svg><strong>懂王</strong><span>Meeting Copilot</span></a>
-  <nav aria-label="主页"><a href="#features">产品功能</a><a href="#try">练习追问</a><a href="#faq">使用与费用</a><a href="#start">安装指南</a><a data-git="" href="https://github.com/lizziexinyangcai-max/meeting-copilot">GitHub ↗</a></nav>
+  <nav aria-label="主页"><a href="#screens">界面截图</a><a href="#features">产品功能</a><a href="#try">练习追问</a><a href="#faq">使用与费用</a><a href="#start">安装指南</a><a data-git="" href="https://github.com/lizziexinyangcai-max/meeting-copilot">GitHub ↗</a></nav>
 </header>
 <main id="top">
   <section class="hero wrap">
@@ -24,15 +24,46 @@
         <a href="https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/Meeting-Copilot-1.3.1-macOS-arm64.dmg"><span>下载 Mac 版<small>Apple 芯片 · macOS 15+</small></span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
         <a href="https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/Meeting-Copilot-1.3.1-Windows-x64-Setup.exe"><span>下载 Windows 版<small>10 / 11 · x64 预览版</small></span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
       </div>
-      <p class="alternates"><a href="https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/Meeting-Copilot-1.3.1-macOS-x64.dmg">Intel Mac 下载 ↓</a><a href="#features">看看功能 ↓</a><a href="#try">来，模拟一轮 ↓</a></p>
+      <p class="alternates"><a href="https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/Meeting-Copilot-1.3.1-macOS-x64.dmg">Intel Mac 下载 ↓</a><a href="#screens">看真实界面 ↓</a><a href="#try">来，模拟一轮 ↓</a></p>
       <p class="status">v1.3.1 · Mac 未公证，Windows 未签名。<a href="https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/SHA256SUMS.txt">校验文件</a></p>
     </div>
     <figure><img src="cover.svg#owl" width="550" height="460" alt="戴圆眼镜的猫头鹰穿着深蓝西装，系着垂到桌沿下的红领带，手里攥着铅笔。"><figcaption>首席追问官　/　分母去哪儿了？</figcaption></figure>
   </section>
+  <section class="wrap gallery" id="screens" aria-labelledby="screens-title">
+    <div class="sechead">
+      <div><p class="label">01　/　桌面应用截图</p><h2 id="screens-title">开会时，屏幕上有什么？</h2></div>
+      <p>截自 macOS 版 Meeting Copilot。<br>会议、笔记和 AI 分析内容均为虚构示例。</p>
+    </div>
+    <div class="screen-buttons" role="group" aria-label="切换应用截图" hidden>
+      <button aria-pressed="true" aria-controls="screen-workspace">会议工作台</button>
+      <button aria-pressed="false" aria-controls="screen-diligence">尽调追问</button>
+      <button aria-pressed="false" aria-controls="screen-minutes">纪要问答</button>
+    </div>
+    <div aria-live="polite">
+      <figure id="screen-workspace">
+        <figcaption><span>同屏看逐字稿、中文翻译和两分钟摘要，随手记下要跟进的事。</span><a href="images/workspace.png" target="_blank" rel="noopener" aria-label="在新标签页查看会议工作台原图">查看原图 ↗</a></figcaption>
+        <a class="screen-link" href="images/workspace.png" target="_blank" rel="noopener" title="查看会议工作台原图">
+          <img src="images/workspace.png" width="1376" height="980" loading="lazy" alt="左侧为虚构的最近会议，中间为分段摘要和手写笔记，右侧为中英双语逐字稿">
+        </a>
+      </figure>
+      <figure id="screen-diligence">
+        <figcaption><span>把关键数字和追问放在一起，点时间标记就能回查原话。</span><a href="images/diligence.png" target="_blank" rel="noopener" aria-label="在新标签页查看尽调追问原图">查看原图 ↗</a></figcaption>
+        <a class="screen-link" href="images/diligence.png" target="_blank" rel="noopener" title="查看尽调追问原图">
+          <img src="images/diligence.png" width="1376" height="980" loading="lazy" alt="结构化数据里列出 95% 续约率的统计口径，右侧展示三条带原话依据的追问">
+        </a>
+      </figure>
+      <figure id="screen-minutes">
+        <figcaption><span>对照纪要继续提问，分清客户续约率和收入留存率。</span><a href="images/minutes.png" target="_blank" rel="noopener" aria-label="在新标签页查看纪要问答原图">查看原图 ↗</a></figcaption>
+        <a class="screen-link" href="images/minutes.png" target="_blank" rel="noopener" title="查看纪要问答原图">
+          <img src="images/minutes.png" width="1376" height="980" loading="lazy" alt="会议纪要与问答并排展示，带时间标记的回答指出收入留存率还缺合同金额">
+        </a>
+      </figure>
+    </div>
+  </section>
   <section class="tour" id="features" aria-labelledby="features-title">
     <div class="wrap">
       <div class="sechead">
-        <div><p class="label">01　/　产品功能</p><h2 id="features-title">从会前读 BP，<span>到会后查原话。</span></h2></div>
+        <div><p class="label">02　/　产品功能</p><h2 id="features-title">从会前读 BP，<span>到会后查原话。</span></h2></div>
         <p>跟着一场路演，看看懂王能做什么。<br>以下为虚构会议示例，不录音、不调用模型。</p>
       </div>
       <div class="tour-body">
@@ -108,7 +139,7 @@
   </section>
   <section class="practice" id="try" aria-labelledby="trytitle">
     <div class="wrap">
-      <div class="sechead"><div><p class="label">02　/　模拟路演</p><h2 id="trytitle">听起来不错。然后呢？</h2></div><p>切换话题，试着追问两轮。<br>以下对话均为虚构示例，不调用模型。</p></div>
+      <div class="sechead"><div><p class="label">03　/　模拟路演</p><h2 id="trytitle">听起来不错。然后呢？</h2></div><p>切换话题，试着追问两轮。<br>以下对话均为虚构示例，不调用模型。</p></div>
       <div class="tabs" role="group" aria-label="选择话题"><button aria-pressed="true">续约率</button><button aria-pressed="false">大客户</button><button aria-pressed="false">技术壁垒</button></div>
       <div class="scene">
         <div class="speaking"><p class="speaker"><span class="dot"></span> 创始人 <span id="stamp">03:16</span></p>
@@ -125,7 +156,7 @@
     </div>
   </section>
   <section class="wrap faq" id="faq" aria-labelledby="faq-title">
-    <div><p class="label">03　/　使用与费用</p><h2 id="faq-title">开会之前，<br>你可能也想问。</h2><a class="plain" data-git="/blob/main/GUIDE.md" href="https://github.com/lizziexinyangcai-max/meeting-copilot/blob/main/GUIDE.md">查看使用手册 ↗</a></div>
+    <div><p class="label">04　/　使用与费用</p><h2 id="faq-title">开会之前，<br>你可能也想问。</h2><a class="plain" data-git="/blob/main/GUIDE.md" href="https://github.com/lizziexinyangcai-max/meeting-copilot/blob/main/GUIDE.md">查看使用手册 ↗</a></div>
     <div class="answers">
       <details open><summary>不配 API Key，能做什么？</summary><p>可以在本机录音、回听、写笔记、导入文件、搜索历史会议和备份。打开「敏感会议」会关闭外部转写与 AI。录音、笔记和索引默认留在电脑上，资料库与备份没有整体加密。使用云端转写或 AI 时，相应内容会发往你选定的服务，请先征得参会者同意。</p></details>
       <details><summary>转写、翻译和纪要怎么收费？</summary><p>你自己选服务商、填密钥，费用直接付给服务商。比如用豆包转写，DeepSeek 生成纪要，也可以给翻译、问答分别选模型。设置中提供一键组合、模型优缺点和一小时费用估算。音轨数、调用频率和用量都会影响账单。</p><p>文字任务也可用本机 Ollama。应用内可查看 AA 模型排名百分位，无需另申请榜单密钥。打开榜单后，应用运行期间每天检查更新，离线时可查看上次结果。</p></details>
@@ -136,7 +167,7 @@
     </div>
   </section>
   <section class="start wrap" id="start" aria-labelledby="install-title">
-    <div><p class="label">04　/　安装指南</p><h2 id="install-title">下载，安装，试录。</h2>
+    <div><p class="label">05　/　安装指南</p><h2 id="install-title">下载，安装，试录。</h2>
       <p><strong>Mac</strong>　从苹果菜单打开「关于本机」。显示 Apple M 系列就选 Apple 芯片版，显示 Intel 就选 Intel 版。两者均需 macOS 15 及以上。打开 DMG，把 Meeting Copilot 拖进「应用程序」。</p>
       <p><strong>Windows</strong>　适用于 Windows 10 / 11 的 Intel 或 AMD 64 位电脑。双击安装程序，完成后从开始菜单打开。用便携版请先全部解压，再打开 Meeting Copilot.exe。</p>
       <a class="plain" data-git="/blob/main/GUIDE.md" href="https://github.com/lizziexinyangcai-max/meeting-copilot/blob/main/GUIDE.md">完整手册 ↗</a>　<a class="plain" data-git="/blob/main/WINDOWS.md" href="https://github.com/lizziexinyangcai-max/meeting-copilot/blob/main/WINDOWS.md">Windows 指南 ↗</a>

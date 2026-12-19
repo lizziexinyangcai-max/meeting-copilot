@@ -4,7 +4,7 @@
 
 **给投资人、研究员，以及所有在会上点完头才发现有问题的人。**
 
-[产品功能](https://lizziexinyangcai-max.github.io/meeting-copilot/#features) · [🦉 来模拟一轮](https://lizziexinyangcai-max.github.io/meeting-copilot/#try) · [下载应用](#下载安装) · [第一次开会](#五分钟开场) · [完整手册](GUIDE.md) · [Windows 预览版](WINDOWS.md) · [更新日志](CHANGELOG.md) · [English](README.en.md)
+[界面截图](#界面截图) · [产品功能](https://lizziexinyangcai-max.github.io/meeting-copilot/#features) · [🦉 来模拟一轮](https://lizziexinyangcai-max.github.io/meeting-copilot/#try) · [下载应用](#下载安装) · [第一次开会](#五分钟开场) · [完整手册](GUIDE.md) · [Windows 预览版](WINDOWS.md) · [更新日志](CHANGELOG.md) · [English](README.en.md)
 
 > **创始人**　我们的客户续约率有 95%。
 >
@@ -17,6 +17,28 @@
 这是一个虚构的尽调片段。第一问能写在提纲里，**第二问得先听完回答**。
 
 懂王把逐字稿、笔记和你选中的材料放在同一个本地工作台里。开启实时分析后，它会根据对话更新追问，标出信息缺口，并把引用留给你回查。问不问、怎么问，麦克风在你手里。
+
+## 界面截图
+
+下图截自 macOS 桌面版。会议、笔记和 AI 分析内容均为虚构示例。[在官网切换查看三张原图](https://lizziexinyangcai-max.github.io/meeting-copilot/#screens)
+
+**会议工作台**　右侧看发言和译文，中间对照两分钟摘要，随手记下周五要追的合同明细。
+
+![会议工作台里，双语逐字稿、分段摘要和个人笔记并排显示](docs/images/workspace.png)
+
+<details>
+<summary><strong>尽调追问</strong>　20 家续了 19 家，没续的那一家占多少收入？</summary>
+
+![结构化数据列出续约口径，右侧列出待追问的问题和原话时间](docs/images/diligence.png)
+
+</details>
+
+<details>
+<summary><strong>纪要与问答</strong>　会后再核对，95% 能不能写成收入留存率？</summary>
+
+![会议纪要与问答同时显示，可从时间标记回查原话](docs/images/minutes.png)
+
+</details>
 
 ## 一场会，三次救场
 

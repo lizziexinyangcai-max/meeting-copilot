@@ -15,6 +15,9 @@ SECURITY.md
 WEB.md
 WINDOWS.md
 docs/cover.svg
+docs/images/diligence.png
+docs/images/minutes.png
+docs/images/workspace.png
 docs/index.html
 docs/site.css
 docs/site.js

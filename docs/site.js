@@ -30,6 +30,21 @@ if(account&&/^[\w.-]+$/.test(project)){
   for(const link of document.querySelectorAll('[data-git]'))link.href='https://github.com/'+account+'/'+project+link.dataset.git
 }
 
+const screens=document.querySelector('.screen-buttons')
+function showScreen(active){
+  for(const button of screens.querySelectorAll('button')){
+    button.setAttribute('aria-pressed',String(button===active))
+    byId(button.getAttribute('aria-controls')).hidden=button!==active
+  }
+}
+if(screens){
+  for(const button of screens.querySelectorAll('button')){
+    button.addEventListener('click',()=>showScreen(button))
+  }
+  showScreen(screens.querySelector('button'))
+  screens.hidden=false
+}
+
 const tour=byId('features')
 const controls=tour.querySelectorAll('.tour-list button')
 function selectFeature(id,moveFocus=false,highlight=false){

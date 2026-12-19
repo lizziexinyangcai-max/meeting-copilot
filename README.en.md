@@ -6,6 +6,26 @@
 
 A local-first desktop workspace for investment interviews and due diligence. Record the microphone and system output on separate tracks, write notes, review a transcript, and follow evidence back to the audio. Optional services provide transcription, translation, two-minute summaries and follow-up questions. The desktop interface is currently in Simplified Chinese.
 
+## Inside the desktop app
+
+The screenshots show the macOS app with a fictional pitch, notes and sample AI responses. [View all three screenshots](https://lizziexinyangcai-max.github.io/meeting-copilot/#screens).
+
+![Bilingual transcript, two-minute summaries and notes in the macOS app](docs/images/workspace.png)
+
+<details>
+<summary>Due diligence questions and their sources</summary>
+
+![Key metrics and follow-up questions with timestamps](docs/images/diligence.png)
+
+</details>
+
+<details>
+<summary>Meeting minutes and follow-up Q&A</summary>
+
+![Minutes and a conversation about customer retention with links to the transcript](docs/images/minutes.png)
+
+</details>
+
 ## Download the desktop app
 
 **v1.3.1** · No compiler or Node.js required. On macOS 15 or newer, select [Apple silicon](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/Meeting-Copilot-1.3.1-macOS-arm64.dmg) or [Intel](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/Meeting-Copilot-1.3.1-macOS-x64.dmg) and drag the app into Applications. On Windows 10/11 x64, use the [per-user installer](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/Meeting-Copilot-1.3.1-Windows-x64-Setup.exe) or [portable ZIP](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/Meeting-Copilot-1.3.1-Windows-x64.zip).
