@@ -23,7 +23,7 @@ Meeting Copilot 是面向个人 VC / PE 投资会议的本地优先桌面工作�
 
 打开会议、切回「实时逐字稿」或切换音源时，自动定位到最新发言。上翻时暂停跟随，按钮显示新增的定稿数量。点「回到最新」或滚动到底部恢复跟随。时间戳用于回听，铅笔用于修改发言人和文字，星标用于标记重要发言。
 
-## 本地开发版 1.4.0
+## 1.4.0 新功能
 
 - 新建会议时展开「会前问题清单」，每行写一个问题。支持 TXT、Markdown、CSV，桌面端还支持 DOCX、XLSX 和 PDF。导入后先检查分行，每条最多 400 字，共 100 条。网页仅支持 UTF-8 文本文件。
 - 点击会议标题下的「问题清单」，可以在录音前或录音中编辑。勾选已问项，确认发送其余问题给问答模型后点「扩展问题」。例如配置 DeepSeek 作为问答模型。新建议要点「加入」并保存才进入清单。实时追问在本地隐藏与清单相似的建议，模型不会自动勾选问题。
@@ -65,9 +65,9 @@ Meeting Copilot 是面向个人 VC / PE 投资会议的本地优先桌面工作�
 
 ### 已打包应用
 
-1. 查看苹果菜单中的「关于本机」，下载对应的 [Apple 芯片版](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/Meeting-Copilot-1.3.1-macOS-arm64.dmg) 或 [Intel 版](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/Meeting-Copilot-1.3.1-macOS-x64.dmg)。打开 DMG，将 Meeting Copilot 拖入「应用程序」。系统里显示的应用名是 Meeting Copilot。已经使用本机固定启动器的用户可以继续原有更新方式，避免同时开启两个版本。
+1. 查看苹果菜单中的「关于本机」，下载对应的 [Apple 芯片版](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.4.0/Meeting-Copilot-1.4.0-macOS-arm64.dmg) 或 [Intel 版](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.4.0/Meeting-Copilot-1.4.0-macOS-x64.dmg)。打开 DMG，将 Meeting Copilot 拖入「应用程序」。系统里显示的应用名是 Meeting Copilot。已经使用本机固定启动器的用户可以继续原有更新方式，避免同时开启两个版本。
 2. 弹出磁盘镜像，从「应用程序」打开 Meeting Copilot。升级前请备份会议并退出旧版。
-3. 公开安装包使用临时签名，尚未通过 Apple 公证。首次启动可能显示安全提示。请核对官方来源和 [校验值](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.3.1/SHA256SUMS.txt)，参阅 [Apple 的应用安全说明](https://support.apple.com/zh-cn/102445)，遵循设备管理策略。遇到受损或恶意软件警告请停止安装。
+3. 公开安装包使用临时签名，尚未通过 Apple 公证。首次启动可能显示安全提示。请核对官方来源和 [校验值](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.4.0/SHA256SUMS.txt)，参阅 [Apple 的应用安全说明](https://support.apple.com/zh-cn/102445)，遵循设备管理策略。遇到受损或恶意软件警告请停止安装。
 
 需要 macOS 15 或更新版本。已在 Apple Silicon 和 macOS 26.6.2 上构建。首次打开不需要账号或 API Key。
 
@@ -244,3 +244,10 @@ npm run package:mac
 系统按关键词匹配最多 3 个行业，优先考虑最近 100 条定稿里间隔至少 3 秒重复出现的内置术语。保留手动词优先级，自动追加最多 80 个，豆包合计上限 200 个。自动匹配只追加内置词，材料原文不会作为热词上传。敏感会议禁用。豆包实时转写在新连接时更新，连续录音约每 5 分钟一次，暂停恢复时也更新。会后补转在下一批请求更新。已经生成的逐字稿不会被改写。
 
 在逐字稿的「候选热词」中可刷新预览。临时匹配不会保存到项目或全局词库。单独开启「为项目自动学习」会影响长期保存。
+
+### 升级后如何保留 API 设置
+
+1. 在原账户中备份会议，退出旧版。Mac 替换原位置的应用，Windows 运行新版安装程序，便携版完整解压到新目录。不要清除用户数据。会议备份不包含密钥。
+2. 打开设置，核对模型与服务地址。密钥输入框不回显原文，显示已保存时留空即可。切换服务地址会改变可用密钥，不要为了排障把密钥粘贴到陌生地址。
+3. 若会议仍在但凭据无法读取，Mac 请确认是自己启动的可信应用请求钥匙串权限，再授权并在设置重试。Windows 请用原账户。若会议列表也为空，请先核对系统账户、桌面版与网页版，避免直接恢复覆盖。
+4. 换电脑、换系统账户或删除本地数据后可能需要重新配置。反馈只提供版本号、系统、安装方式和脱敏的错误提示。
