@@ -67,7 +67,7 @@ export class LiveTranscription {
     let track:Track
     try {
       const wire=this.provider.openLive!({
-        words:this.store.terms(this.store.get(this.id).project), signal:this.controller.signal,
+        words:this.store.asrTerms(this.id), signal:this.controller.signal,
         onPartial:text=>this.activity(operation,'临时识别 · '+label[source],text),
         onFinal:({text,start:begin,end,speakerId})=>{
           if(this.controller.signal.aborted)return

@@ -1,12 +1,15 @@
 {
   "name": "meeting-copilot",
   "productName": "Meeting Copilot",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "license": "Apache-2.0",
   "private": true,
   "description": "Local-first meeting assistant for investment research and due diligence",
   "homepage": "https://lizziexinyangcai-max.github.io/meeting-copilot/",
-  "repository": {"type":"git","url":"git+https://github.com/lizziexinyangcai-max/meeting-copilot.git"},
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lizziexinyangcai-max/meeting-copilot.git"
+  },
   "type": "module",
   "main": "dist/main.cjs",
   "scripts": {
@@ -39,6 +42,7 @@
   },
   "dependencies": {
     "@ai-ecoverse/wasm-webrtc-audio-processing": "2.1.0-2",
+    "@hyzyla/pdfium": "3.0.1",
     "docx": "^9.5.1",
     "fflate": "0.8.3",
     "lucide-react": "^0.577.0",

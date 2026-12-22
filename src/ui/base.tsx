@@ -64,7 +64,7 @@ function highlight() {
   }
 }
 
-export function Markdown({content,evidence={},seek}: {content:string;evidence?:CitationMap;seek:Seek}) {
+export function Markdown({content,evidence={},seek,plainLinks=false}: {content:string;evidence?:CitationMap;seek:Seek;plainLinks?:boolean}) {
   const formatted=content
     .replace(/\[\[seg:([a-z\d-]+)\]\]/gi,(_tag,id)=>{
       const item=evidence[id]
@@ -77,7 +77,7 @@ export function Markdown({content,evidence={},seek}: {content:string;evidence?:C
   return <div className="markdown"><ReactMarkdown remarkPlugins={[remarkGfm,highlight]} urlTransform={url=>url.startsWith('#')?url:''}
     components={{a:({href,children})=>{
       const match=href?.match(/^#(cite|time)\/([a-z\d-]+)$/)
-      if(!match)return <span>{children}</span>
+      if(plainLinks||!match)return <span>{children}</span>
       const item=match[1]==='cite'?evidence[match[2]]:undefined
       const ms=item?.startMs ?? Number(match[2])
       return <button type="button" className="timestamp" onClick={()=>seek(ms,item?.source)}

@@ -1,3 +1,5 @@
+import {contextualWords,candidates,entriesFor,termsFor} from '../shared/hotwords.ts'
+import { agendaLines } from '../shared/diligence.ts'
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 import type { ChatMessage, CitationMap, DictionaryEntry, DocMode, GeneratedDocument, LiveInsights, Meeting, MeetingDetail, MeetingFields, SearchResult, Segment, Settings, Source, Template } from '../shared/types.ts'
@@ -100,6 +102,10 @@ export class Store {
   fields(input: Partial<MeetingFields>): Partial<MeetingFields> {
     const safe: Partial<MeetingFields> = {}
     for (const key of tableColumns) if (typeof input[key] === 'string') safe[key] = input[key].trim()
+    if(input.agenda!==undefined){
+      if(!Array.isArray(input.agenda)||input.agenda.some(x=>typeof x?.text!=='string'||typeof x.done!=='boolean'||/[\r\n]/.test(x.text)))throw Error('问题清单格式无效。')
+      safe.agenda=agendaLines(input.agenda.map(x=>x.text).join('\n'),input.agenda)
+    }
     if (typeof input.privateMode === 'boolean') safe.privateMode = input.privateMode
     return safe
   }
@@ -310,8 +316,8 @@ export class Store {
     const old = decode<GeneratedDocument>(row)
     this.addDocument(id,{templateId:old.templateId,mode:old.mode as DocMode,content,model:old.model,citations,evidence,wordLayout:old.wordLayout})
   }
-  chat(id: string, role: ChatMessage['role'], content: string, citations: string[] = [], evidence: CitationMap = {}) {
-    const message: ChatMessage = {id:randomUUID(),role,content,citations,evidence}
+  chat(id: string, role: ChatMessage['role'], content: string, citations: string[] = [], evidence: CitationMap = {},general=false) {
+    const message: ChatMessage = {id:randomUUID(),role,content,citations,evidence,...(general?{general:true}:{})}
     this.db.prepare('INSERT INTO chats VALUES(?,?,?)').run(id,message.id,JSON.stringify(message))
   }
   templates(): Template[] {
@@ -338,8 +344,74 @@ export class Store {
     })
   }
   terms(project: string): string[] {
-    return [...new Set(this.dictionary().filter(entry=>!entry.project || entry.project===project)
-      .flatMap(entry=>[entry.term,...entry.aliases.split(/[,，、]/)]).map(term=>term.trim()).filter(Boolean))]
+    const list=this.dictionary().sort((a,b)=>Number(!!b.project)-Number(!!a.project))
+    return [...new Set(termsFor(list,project))]
+  }
+  private vocabulary(project:string){
+    const row=this.db.prepare("SELECT data FROM agent_policies WHERE scope='asr-terms' AND key=?").get(project)
+    return row?decode<{auto:boolean;blocked:string[]}>(row):{auto:false,blocked:[] as string[]}
+  }
+  private writeVocabulary(project:string,value:{auto:boolean;blocked:string[]}){
+    this.db.prepare("INSERT OR REPLACE INTO agent_policies VALUES('asr-terms',?,?)").run(project,JSON.stringify(value))
+  }
+  setLearning(id:string,project:string,enabled:boolean){
+    const m=this.get(id)
+    if(!project||m.project!==project||typeof enabled!=='boolean'||(enabled&&m.privateMode))throw Error('请先确认当前会议的关联项目。')
+    this.writeVocabulary(project,{...this.vocabulary(project),auto:enabled})
+  }
+  deleteTerm(id:string){
+    const item=this.dictionary().find(x=>x.id===id)
+    if(item?.project&&item.category==='自动学习'){
+      const policy=this.vocabulary(item.project)
+      this.writeVocabulary(item.project,{...policy,blocked:[...new Set([...policy.blocked,item.term])]})
+    }
+    this.db.prepare('DELETE FROM dictionary WHERE id=?').run(id)
+  }
+  contextualTerms(id:string){
+    const m=this.get(id)
+    const manual=m.privateMode?[]:this.terms(m.project)
+    const enabled=!m.privateMode&&this.getSettings().contextHotwords!==false
+    const fallback={manual,enabled,packs:[] as string[],extra:[] as string[]}
+    if(!enabled)return fallback
+    try{
+      const topic=[m.industry,m.title,m.tags,m.goal,m.project].join(' ')
+      const scope=this.db.prepare('SELECT mode FROM material_scopes WHERE meeting_id=?').get(id)
+      const files=scope?.mode==='library'?[]:this.db.prepare(`
+        SELECT name,notes,(SELECT group_concat(sample,char(10)) FROM
+          (SELECT substr(content,1,900) AS sample FROM material_chunks
+           WHERE material_id=m.id ORDER BY key LIMIT 4)) AS excerpt
+        FROM materials m WHERE meeting_id=? AND included=1 AND problem IS NULL
+        AND NOT EXISTS(SELECT 1 FROM materials newer WHERE newer.meeting_id=m.meeting_id
+          AND newer.name=m.name AND newer.version>m.version)
+        ORDER BY created_at DESC LIMIT 12`).all(id)
+      const material=[m.background.slice(0,4000),...(m.agenda??[]).map(a=>a.text),
+        ...files.map(f=>[f.name,f.notes,f.excerpt].join(' '))].join('\n').slice(0,60000)
+      const recent=this.db.prepare('SELECT data FROM segments WHERE meeting_id=? ORDER BY start DESC LIMIT 100')
+        .all(id).reverse().map(decode<Segment>)
+      return {manual,enabled,...contextualWords(topic,material,recent,manual,this.vocabulary(m.project).blocked)}
+    }catch{
+      // A missing material index must not interrupt transcription.
+      return fallback
+    }
+  }
+  asrTerms(id:string){
+    const {manual,extra}=this.contextualTerms(id)
+    return [...manual,...extra]
+  }
+  termSuggestions(id:string){
+    const m=this.get(id)
+    const policy=this.vocabulary(m.project)
+    const parts=m.privateMode?[]:this.db.prepare('SELECT data FROM segments WHERE meeting_id=? ORDER BY start DESC LIMIT 600').all(id).reverse().map(decode<Segment>)
+    const {enabled,packs,extra}=this.contextualTerms(id)
+    return {enabled,packs,extra,auto:!!m.project&&policy.auto,items:candidates(parts,[...this.terms(m.project),...policy.blocked])}
+  }
+  learnTerms(id:string){
+    const m=this.get(id)
+    if(!m.project||m.privateMode||!this.vocabulary(m.project).auto)return 0
+    const accepted=this.termSuggestions(id).items.filter(x=>x.builtin&&x.count>=3).slice(0,12)
+    const fresh=entriesFor(accepted.map(x=>x.term),this.dictionary(),m.project,'自动学习')
+    if(fresh.length)this.saveDictionary(fresh)
+    return fresh.length
   }
   getSettings(): Settings {
     const row = this.db.prepare('SELECT data FROM settings WHERE id=1').get()

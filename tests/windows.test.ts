@@ -85,3 +85,49 @@ test('Windows 本机导入 PCM 和转换 8 kHz 音频，支持中文及特殊字
   }
   assert(Math.abs(store.get(id).durationMs-2000)<50)
 })
+
+import {windowsPdf} from '../src/main/windows-media.ts'
+import {Knowledge} from '../src/main/knowledge.ts'
+
+function samplePdf(pages:number,content='ARR 2026'){
+  const stream='BT /F1 12 Tf 20 70 Td ('+content+') Tj ET'
+  const objects=['<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Count '+pages+' /Kids ['+Array.from({length:pages},(_,i)=>(5+i)+' 0 R').join(' ')+'] >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    '<< /Length '+stream.length+' >>\nstream\n'+stream+'\nendstream',
+    ...Array(pages).fill('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Contents 4 0 R /Resources << /Font << /F1 3 0 R >> >> >>')]
+  let body='%PDF-1.4\n',index='0000000000 65535 f \n'
+  objects.forEach((object,i)=>{
+    index+=String(body.length).padStart(10,'0')+' 00000 n \n'
+    body+=(i+1)+' 0 obj\n'+object+'\nendobj\n'
+  })
+  return Buffer.from(body+'xref\n0 '+(objects.length+1)+'\n'+index+'trailer\n<< /Size '+(objects.length+1)+' /Root 1 0 R >>\nstartxref\n'+body.length+'\n%%EOF')
+}
+
+test('Windows 本地 PDF 文字层无需 OCR，扫描件才使用语言包和 30 页限制',async()=>{
+  const text=await windowsPdf(samplePdf(31))
+  assert.equal(text.length,31)
+  assert.deepEqual(text[30],{location:'第 31 页',text:'ARR 2026'})
+  await assert.rejects(windowsPdf(Buffer.from('invalid')),/无法打开/)
+  await assert.rejects(windowsPdf(samplePdf(31,'')),/30 页/)
+  await assert.rejects(windowsPdf(samplePdf(1,''),async()=>{throw Error('进入 OCR')}),/进入 OCR/)
+})
+
+test('重新解析失败材料，保留备注和排除选项，刷新检索授权且不产生重复条目',async t=>{
+  const store=new Store(':memory:')
+  t.after(()=>store.db.close())
+  let fail=true
+  const kb=new Knowledge(store,()=>false,async(_,bytes)=>{if(fail)throw Error('OCR');return windowsPdf(bytes)})
+  const id=store.create(fields).meeting.id
+  const file=await kb.import(id,'访谈.pdf',samplePdf(1))
+  assert.equal(file.error,'OCR')
+  kb.update(id,file.id,'数据待核对',false)
+  await assert.rejects(kb.retry(store.create(fields).meeting.id,file.id))
+  fail=false
+  const done=await kb.retry(id,file.id)
+  assert.equal(done.id,file.id);assert.equal(done.error,null);assert.equal(done.notes,'数据待核对')
+  assert.equal(done.included,false);assert.equal(done.version,2)
+  assert.equal(kb.open(file.id,id).parts[0].text,'ARR 2026')
+  await kb.import(id,'访谈.pdf',samplePdf(1))
+  assert.equal(kb.list(id).length,1)
+})

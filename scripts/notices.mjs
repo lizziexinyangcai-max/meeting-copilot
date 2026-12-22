@@ -10,6 +10,7 @@ export async function writeNotices(dest){
     if(!folder||pkg.dev||pkg.optional||folder.includes('sherpa-onnx'))continue
     const files=(await readdir(folder)).filter(f=>/^(license|licence|copying|notice)(\..*)?$/i.test(f))
     const paths=files.map(f=>join(folder,f))
+    if(folder==='node_modules/@hyzyla/pdfium')paths.push(join(folder,'THIRD_PARTY_NOTICES.md'))
     // saxes v6 does not include its LICENSE in the npm archive.
     if(folder==='node_modules/saxes'&&pkg.version==='6.0.0')paths.push('scripts/saxes.LICENSE')
     if(!paths.length)throw Error('Missing dependency license for '+folder)

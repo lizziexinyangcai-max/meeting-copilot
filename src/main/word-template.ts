@@ -22,7 +22,7 @@ function normalizeStyle(input?:WordTextStyle|null):WordTextStyle{
 export function normalizeWordLayout(input?:WordLayout):WordLayout|undefined{
   if(!input||!name(input.name))return undefined
   const page=input.page
-  return {name:name(input.name)!,body:normalizeStyle(input.body),title:normalizeStyle(input.title),
+  return {name:name(input.name)!,...(input.directHeading?{directHeading:normalizeStyle(input.directHeading)}:{}),body:normalizeStyle(input.body),title:normalizeStyle(input.title),
     headings:Array.isArray(input.headings)?input.headings.slice(0,6).map(style=>normalizeStyle(style??{})):[],
     ...(page?{page:clean({width:number(page.width,3000,40000),height:number(page.height,3000,40000),
       landscape:page.landscape===true,top:number(page.top,0,6000),bottom:number(page.bottom,0,6000),
@@ -96,6 +96,7 @@ export function readWordLayout(bytes:Uint8Array,fileName:string):WordLayout{
     seen.add(id)
     return {...(item.base?resolve(item.base,seen):{}),...clean(item.properties)}
   }
+  const plain:WordTextStyle[]=[]
   const samples=new Map<string,WordTextStyle>()
   const page:NonNullable<WordLayout['page']>={}
   let current:WordTextStyle|undefined, paragraphStyle=normal, hasText=false, sections=0
@@ -111,6 +112,7 @@ export function readWordLayout(bytes:Uint8Array,fileName:string):WordLayout{
   },tag=>{
     if(tag==='w:p'){
       if(current&&hasText&&!samples.has(paragraphStyle))samples.set(paragraphStyle,current)
+      if(current&&hasText&&paragraphStyle===normal)plain.push(clean(current))
       current=undefined
     }
   })
@@ -122,5 +124,24 @@ export function readWordLayout(bytes:Uint8Array,fileName:string):WordLayout{
     return exact?selected(exact):{}
   })
   const titleId=headingIds.find(id=>/^(title|标题)$/i.test(id)||/^title$/i.test(styles.get(id)?.name??''))
+  // Some files encode all three roles directly on Normal paragraphs.
+  const first=plain[0]
+  const frequent=(items:WordTextStyle[])=>{
+    const counts=new Map<string,number>()
+    let best:WordTextStyle|undefined,max=0
+    for(const style of items){
+      const key=JSON.stringify(style), count=(counts.get(key)??0)+1
+      counts.set(key,count)
+      if(count>max){best=style;max=count}
+    }
+    return best
+  }
+  const prose=frequent(plain.slice(1).filter(s=>!s.bold&&s.alignment!=='center'))
+  const question=frequent(plain.slice(1).filter(s=>s.bold&&s.alignment!=='center'))
+  if(first?.alignment==='center'&&first.bold&&prose&&question&&(first.size??0)>(prose.size??0)){
+    const base={...theme.body,...clean(defaults),...resolve(normal)}
+    return normalizeWordLayout({name:fileName,page,headings,title:{...base,...first},
+      body:{...base,...prose},directHeading:{...base,...question}})!
+  }
   return normalizeWordLayout({name:fileName,body,title:titleId?selected(titleId):headings[0],headings,page})!
 }

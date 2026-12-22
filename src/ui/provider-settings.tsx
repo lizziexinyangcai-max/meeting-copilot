@@ -73,6 +73,7 @@ export function ProviderSettings({settings,onSave,onBack,notify,initial}:{settin
   const [drafts,setDrafts]=useState(()=>({llm:initialDraft(settings,'llm',initial),asr:initialDraft(settings,'asr',initial)}))
   const [fileKey,setFileKey]=useState('')
   const [clearFile,setClearFile]=useState(false)
+  const [contextHotwords,setContextHotwords]=useState(settings.contextHotwords!==false)
   const [live,setLive]=useState(settings.liveTranscribe)
   const [theme,setTheme]=useState(settings.theme)
   const [pending,setPending]=useState<TestKind|'save'>()
@@ -126,7 +127,7 @@ export function ProviderSettings({settings,onSave,onBack,notify,initial}:{settin
     setPending('save')
     const {llm,asr}=drafts
     try{
-      const next=await go('settings:save',{theme,liveTranscribe:live,chatModel:llm.chat,
+      const next=await go('settings:save',{theme,contextHotwords,liveTranscribe:live,chatModel:llm.chat,
         asr:{baseUrl:asr.baseUrl,model:asr.model},llm:{baseUrl:llm.baseUrl,model:llm.model},
         asrKey:inputKey(asr),llmKey:inputKey(llm),asrFileKey:asr.preset.id==='doubao'?fileSecret:undefined})
       setDrafts({llm:initialDraft(next,'llm'),asr:initialDraft(next,'asr')})
@@ -183,6 +184,7 @@ export function ProviderSettings({settings,onSave,onBack,notify,initial}:{settin
                 placeholder={saved?'已保存 · 留空保留':local?'本机模型可留空':custom?'填写密钥或沿用相同地址的密钥':'粘贴此服务商的 API Key'} onChange={e=>patch(kind,{secret:e.target.value})}/></label>
             {d.secret&&<small>切换服务商会清空未保存的密钥。测试成功后请保存。</small>}
             {saved&&<label className="check"><input type="checkbox" checked={d.clear} onChange={e=>patch(kind,{clear:e.target.checked,secret:''})}/>保存时清除此服务的密钥</label>}
+            {kind==='asr'&&<label className="check"><input type="checkbox" checked={contextHotwords} onChange={e=>setContextHotwords(e.target.checked)}/>自动匹配行业热词（本机分析会议主题、已纳入的会议材料和定稿，转写时仅追加内置术语）</label>}
             {kind==='asr'&&<label className="check"><input type="checkbox" checked={live} onChange={e=>setLive(e.target.checked)}/>录音时默认勾选实时转写</label>}
             <div className="probe-box">
               <small>{kind==='llm'?'每次只发送一条测试消息，可能计费。':doubao?'仅检查实时鉴权，不发送录音。':'测试发送 1 秒合成音，可能计费。'}</small>

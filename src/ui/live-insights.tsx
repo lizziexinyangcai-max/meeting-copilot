@@ -113,7 +113,7 @@ function Question({item,seek,onFeedback}: {item:InsightQuestion;seek:Seek;onFeed
 
 export function DiligenceQuestions({detail,runtime,seek,onSummary,onFeedback}:LiveProps & {onSummary:()=>void;onFeedback?:(id:string,action:'answered'|'dismissed')=>void}) {
   const checks=reviewSections(detail.documents.find(item=>item.mode!=='summary')?.content??'')
-  const questions=visibleQuestions(runtime.preview??detail.insights,checks)
+  const questions=visibleQuestions(runtime.preview??detail.insights,checks,detail.meeting.agenda)
   const open=questions.filter(item=>item.status==='open').reverse()
   const closed=questions.filter(item=>item.status!=='open').reverse()
   return <div className="diligence-pane">

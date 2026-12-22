@@ -152,7 +152,7 @@ export class AsrJobs {
               this.emit({kind:'activity',meetingId:id,operation,message:'正在转写 '+({mic:'麦克风',system:'系统音频',import:'导入音频'}[source])})
               const recognized = await provider.transcribeFile(wav,{
                 task:{id:this.store.fileTask(id,scope),save:requestId=>this.store.saveFileTask(id,scope,requestId)},
-                signal, words:this.store.terms(this.store.get(id).project),
+                signal, words:this.store.asrTerms(id),
                 onPartial:delta=>this.emit({kind:'activity',meetingId:id,operation,message:'临时识别',delta}),
               })
               if (signal.aborted || this.store.get(id).privateMode) break
@@ -180,6 +180,9 @@ export class AsrJobs {
     if (signal.aborted) return
     if (error) this.store.warning(id,'音频已保留。'+error)
     if (this.store.get(id).status === 'processing') this.store.update(id,{status:error?'failed':'review'})
+    if(!error&&state.draining){
+      try{this.store.learnTerms(id)}catch{this.store.warning(id,'转写已保存，自动学习热词失败。请在逐字稿中手动查看候选热词。')}
+    }
     this.emit({kind:'changed',meetingId:id})
     if (error && state.draining) throw Error(error)
   }

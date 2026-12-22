@@ -26,7 +26,7 @@ const metadata='id folder_id meeting_id path name type size mtime hash version c
 function documentWorker<T>(type:string,bytes:Buffer,name?:string):Promise<T> {
   return new Promise((resolve,reject)=>{
     const worker=new Worker(join(__dirname,'document-parser.cjs'),{workerData:{type,bytes,name},resourceLimits:{maxOldGenerationSizeMb:128}})
-    const timer=setTimeout(()=>{void worker.terminate();reject(Error('文件解析超时。'))},25000)
+    const timer=setTimeout(()=>{void worker.terminate();reject(Error('文件解析超时，请拆分文件后再试。'))},type==='pdf'&&process.platform==='win32'?95000:25000)
     worker.once('message',value=>{clearTimeout(timer);value.error?reject(Error(value.error)):resolve(value.parts)})
     worker.once('error',error=>{clearTimeout(timer);reject(error)})
     worker.once('exit',()=>{clearTimeout(timer);reject(Error('文件解析进程未返回结果。'))})
@@ -140,8 +140,8 @@ export class Knowledge {
               const stat=await lstat(path).catch(()=>undefined)
               if(!stat?.isFile())continue
               seen.add(local)
-              const previous=this.db.prepare('SELECT id,size,mtime FROM materials WHERE folder_id=? AND path=?').get(root.id,local)
-              if(!force&&previous&&previous.size===stat.size&&previous.mtime===stat.mtimeMs)continue
+              const previous=this.db.prepare('SELECT id,size,mtime,problem FROM materials WHERE folder_id=? AND path=?').get(root.id,local)
+              if(!force&&previous&&!previous.problem&&previous.size===stat.size&&previous.mtime===stat.mtimeMs)continue
               let bytes:Buffer|undefined, parts:MaterialPart[]=[], problem:string|null=null
               try{
                 if(stopped())return
@@ -187,7 +187,7 @@ export class Knowledge {
       const previous=input.folderId
         ?this.db.prepare('SELECT * FROM materials WHERE folder_id=? AND path=?').get(input.folderId,input.path)
         :this.db.prepare('SELECT * FROM materials WHERE meeting_id=? AND name=? AND hash=?').get(input.meetingId!,input.name,hash)
-      if(previous&&input.meetingId){
+      if(previous&&input.meetingId&&!previous.problem){
         if(input.path==='Notes'&&previous.path==='会议导入'){
           this.db.prepare('UPDATE materials SET path=? WHERE id=?').run(input.path,String(previous.id))
           return material({...previous,path:input.path})
@@ -196,7 +196,7 @@ export class Knowledge {
       }
       const latest=input.meetingId?Number(this.db.prepare('SELECT MAX(version) AS version FROM materials WHERE meeting_id=? AND name=?').get(input.meetingId,input.name)?.version??0):0
       const id=previous?String(previous.id):randomUUID()
-      const version=previous?Number(previous.version)+Number(previous.hash!==hash):latest+1
+      const version=previous?Number(previous.version)+Number(previous.hash!==hash||Boolean(previous.problem&&!input.problem)):latest+1
       this.db.prepare(`INSERT INTO materials(id,folder_id,meeting_id,path,name,type,size,mtime,hash,version,created_at,problem,original)
         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET size=excluded.size,mtime=excluded.mtime,hash=excluded.hash,
         version=excluded.version,created_at=excluded.created_at,problem=excluded.problem`)
@@ -222,6 +222,18 @@ export class Knowledge {
     return this.save({meetingId,path:origin,name,type,size:bytes.length,modified:Date.now(),parts,problem,bytes})
   }
   importPath(meetingId:string,path:string){return readMaterial(path).then(bytes=>this.import(meetingId,basename(path),bytes))}
+  async retry(meetingId:string,id:string){
+    const row=this.db.prepare('SELECT type,original FROM materials WHERE id=? AND meeting_id=? AND problem IS NOT NULL').get(id,meetingId)
+    if(!(row?.original instanceof Uint8Array))throw Error('没有可重试的文件。')
+    const bytes=Buffer.from(row.original)
+    let parts:MaterialPart[]=[],problem:string|null=null
+    try{parts=await this.parse(String(row.type),bytes)}catch(error){problem=errorText(error)}
+    if(this.closed)throw Error('应用正在关闭。')
+    const current=this.db.prepare('SELECT * FROM materials WHERE id=? AND meeting_id=? AND problem IS NOT NULL').get(id,meetingId)
+    if(!current)throw Error('文件已移除或已解析。')
+    return this.save({meetingId,name:String(current.name),path:String(current.path),size:bytes.length,type:String(current.type),
+      modified:Number(current.mtime),parts,problem,bytes})
+  }
   async reuse(meetingId:string,id:string){
     const row=this.db.prepare('SELECT * FROM materials WHERE id=?').get(id)
     if(!row)throw Error('资料不存在。')

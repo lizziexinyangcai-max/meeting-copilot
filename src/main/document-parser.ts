@@ -104,7 +104,7 @@ export async function parseDocument(type:string,data:Uint8Array):Promise<Materia
     remaining-=text.length
     clean.push({...part,text})
   }
-  if(!clean.length)throw Error(type==='pdf'?'没有可索引的文字层。扫描版 PDF 暂未支持。':'没有可索引的文字，原文件仍保留。')
+  if(!clean.length)throw Error(type==='pdf'?(process.platform==='win32'?'没有识别出文字，请检查扫描清晰度和 OCR 语言包。':'没有可索引的文字层，请先将扫描件转换为可搜索的 PDF。'):'没有可索引的文字，原文件仍保留。')
   return clean
 }
 

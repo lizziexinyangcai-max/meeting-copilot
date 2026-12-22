@@ -144,3 +144,17 @@ test('Notes 的 PPT 在尚无逐字稿时启动分析，范围变更后旧授权
   await delay(800)
   assert.equal(requests,1)
 })
+
+test('directly formatted Word paragraphs distinguish title, question and answer',async()=>{
+  const p=(size:number,bold:boolean,center=false)=>`<w:p><w:pPr>${center?'<w:jc w:val="center"/>':''}</w:pPr><w:r><w:rPr><w:b w:val="${+bold}"/><w:sz w:val="${size}"/></w:rPr><w:t>sample</w:t></w:r></w:p>`
+  const layout=readWordLayout(zipSync({'word/document.xml':strToU8(`<w:document xmlns:w="urn:test"><w:body>${p(30,true,true)+p(22,true)+p(21,false)}</w:body></w:document>`)}),'test.docx')
+  assert.equal(layout.body?.bold,false)
+  const folder=await mkdtemp(join(tmpdir(),'minutes-'))
+  try{
+    const path=join(folder,'minutes.docx')
+    await writeMinutesWord(path,'重复标题',{content:'# 标题\n\n## Q：问题？\nA：回答。[[seg:abc]]',wordLayout:layout,evidence:{}} as Parameters<typeof writeMinutesWord>[2])
+    const xml=new TextDecoder().decode(unzipSync(await readFile(path))['word/document.xml'])
+    assert.doesNotMatch(xml,/重复标题|seg:|来源待核实|Q：|A：/)
+    assert.deepEqual([...xml.matchAll(/<w:sz w:val="(\d+)"/g)].map(m=>m[1]),['30','22','21'])
+  }finally{await rm(folder,{recursive:true,force:true})}
+})

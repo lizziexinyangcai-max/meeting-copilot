@@ -1,3 +1,6 @@
+import { minutesView } from '../shared/minutes-view'
+import { Hotwords } from './vocabulary'
+import { Agenda,chatTarget } from './agenda'
 import { useSavedAsr } from './saved-asr'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlignLeft, AudioLines, Bold, Check, ChevronDown, Clock3, Code2, FileText, Highlighter, List, ListChecks, MessageCircle, Quote, Send, Sparkles, Table2, TextCursorInput } from 'lucide-react'
@@ -166,11 +169,11 @@ function Documents({detail,seek,notify,summary,generate,activity,version,onVersi
   return <div className="document-pane">
     <div className="work-title"><div><h2>{summary?'核心摘要':'会议纪要'}</h2>{doc&&<span>版本 {doc.version} · {doc.model}</span>}</div>
       {doc&&<div className="inline-actions"><select className="small-select" aria-label="版本" value={doc.id} onChange={e=>onVersion(e.target.value)}>{documents.map(item=><option key={item.id} value={item.id}>版本 {item.version}</option>)}</select>
-      {!browserEdition&&<button className="button compact" onClick={()=>void go('document:word',detail.meeting.id,doc.id).then(saved=>{if(saved)notify('Word 纪要已保存。')}).catch(error=>notify(errorText(error),true))}>Word</button>}
+      {!browserEdition&&<button className="button compact" onClick={()=>void go('document:word',detail.meeting.id,doc.id).then(saved=>{if(saved)notify('Word 纪要已保存。')}).catch(error=>notify(errorText(error),true))}>导出纪要 Word</button>}
       <button className="button compact" onClick={()=>{setEditing(doc);setValue(doc.content)}}>编辑</button>{!browserEdition&&!summary&&<FeishuPublish key={doc.id} meeting={detail.meeting} doc={doc} notify={notify}/>}</div>}</div>
     {activity&&<div className="activity"><Sparkles size={15}/>{activity.message||'正在生成纪要…'}</div>}
-    {activity?.delta&&<div className="document-sheet draft"><Markdown content={activity.delta} seek={seek}/></div>}
-    {doc?<div className="document-sheet"><Markdown content={doc.content} evidence={doc.evidence} seek={seek}/></div>
+    {activity?.delta&&<div className="document-sheet draft"><Markdown content={minutesView(activity.delta)} seek={seek}/></div>}
+    {doc?<div className="document-sheet"><Markdown content={minutesView(doc.content,doc.evidence)} evidence={doc.evidence} seek={seek}/></div>
       :!activity&&<Empty icon={<FileText size={23}/>} title={summary?'还没有核心摘要':'还没有会议纪要'} action={<div className="inline-actions">
         {!summary&&onImport&&<button className="button" onClick={onImport}>导入录音整理纪要</button>}
         <button className="button" onClick={generate} disabled={detail.meeting.privateMode}><Sparkles size={15}/>{summary?'生成摘要':'生成纪要'}</button>
@@ -250,8 +253,17 @@ export function RightPanel({settings,detail,seek,notify,activity,run,tab,onTab,o
   settings:Settings|null;activity:Activity;run:(action:()=>Promise<unknown>)=>Promise<void>;tab:string;onTab:(tab:string)=>void;onClose:()=>void;insightRuntime:InsightRuntime;translation:TranslationRuntime;onSummary:()=>void
 }) {
   const [source,setSource]=useState<Source|'all'>('all')
-  const [question,setQuestion]=useState('')
+  const [drafts,setDrafts]=useState({general:'',meeting:''})
   const [pendingQuestion,setPendingQuestion]=useState('')
+  const [general,setGeneral]=useState(false)
+  const draftKey=general?'general':'meeting'
+  const question=drafts[draftKey]
+  const setQuestion=(text:string)=>setDrafts(current=>({...current,[draftKey]:text}))
+  const history=detail.chats.filter(item=>!!item.general===general)
+  const targetModel=chatTarget(settings)
+  const response=general?activity.general:activity.chat
+  const chatBox=useRef<HTMLDivElement>(null)
+  useEffect(()=>{if(chatBox.current)chatBox.current.scrollTop=chatBox.current.scrollHeight},[general,tab,history.length,response?.delta,pendingQuestion])
   const [editing,setEditing]=useState<Segment|null>(null)
   const [corrected,setCorrected]=useState('')
   const [speakerName,setSpeakerName]=useState('')
@@ -281,7 +293,7 @@ export function RightPanel({settings,detail,seek,notify,activity,run,tab,onTab,o
     catch(err){notify(errorText(err),true)}finally{setSaveBusy(false)}
   }
   const checks=useMemo(()=>reviewSections(detail.documents.find(item=>item.mode!=='summary')?.content??''),[detail.documents])
-  const openQuestions=visibleQuestions(insightRuntime.preview??detail.insights,checks).filter(item=>item.status==='open').length
+  const openQuestions=visibleQuestions(insightRuntime.preview??detail.insights,checks,detail.meeting.agenda).filter(item=>item.status==='open').length+(detail.meeting.agenda?.filter(q=>!q.done).length??0)
   return <aside className="right-panel" aria-label="会议助手">
     <div className="right-title"><strong><AudioLines size={18}/> 会议助手</strong><button className="icon" title="折叠会议助手" aria-label="折叠会议助手" onClick={onClose}><ChevronDown size={16}/></button></div>
     <div className="tabs" role="tablist">{[['transcript','实时逐字稿'],['questions','尽调问题'],['chat','会议问答']].map(([id,label])=><button key={id} role="tab" aria-label={id==='questions'&&openQuestions?label+'，'+openQuestions+' 条待追问':label} aria-selected={tab===id} onClick={()=>onTab(id)}>{label}{id==='questions'&&openQuestions>0&&<span className="question-count">{openQuestions}</span>}</button>)}</div>
@@ -290,6 +302,7 @@ export function RightPanel({settings,detail,seek,notify,activity,run,tab,onTab,o
       <button className="text-button" disabled={detail.meeting.privateMode||translationBusy} aria-pressed={translation.enabled}
         onClick={()=>translation.enabled?void run(()=>go('translation:disable',detail.meeting.id)):setAllowTranslation(true)}>
         {translation.enabled?'停止翻译':'实时翻译'}</button>
+      <Hotwords meeting={detail.meeting} notify={notify}/>
       <button className="text-button" disabled={disabled||!detail.sources.length} onClick={()=>{setRetryAllowed(false);setRetry(true)}}>重新转写</button></div>
       {!browserEdition&&!['recording','paused','processing'].includes(detail.meeting.status)&&detail.sources.length>0&&detail.segments.length>0&&<div className="panel-filter">
         <button className="text-button" disabled={saveBusy||matching} title="只在本机分析录音，保留手动姓名和文字修改" onClick={async()=>{
@@ -306,29 +319,39 @@ export function RightPanel({settings,detail,seek,notify,activity,run,tab,onTab,o
       </div>}
       <TranscriptFeed key={source} segments={detail.segments} source={source} activity={activity}
         privateMode={detail.meeting.privateMode} hasAudio={!!detail.sources.length} seek={seek} onEdit={editSegment} onStar={starSegment}/></>}
-    {tab==='questions'&&<div className="panel-scroll"><DiligenceQuestions detail={detail} runtime={insightRuntime} seek={seek} onSummary={onSummary}
+    {tab==='questions'&&<div className="panel-scroll"><Agenda meeting={detail.meeting} settings={settings} notify={notify}/><DiligenceQuestions detail={detail} runtime={insightRuntime} seek={seek} onSummary={onSummary}
       onFeedback={browserEdition?undefined:(id,status)=>void run(()=>go('agent:feedback',detail.meeting.id,id,status))}/></div>}
-    {tab==='chat'&&<><div className="panel-filter"><button className="text-button" aria-pressed={chatTranscript} onClick={()=>setChatTranscript(value=>!value)}>{chatTranscript?'隐藏最近发言':'显示最近发言'}</button></div>
+    {tab==='chat'&&<><div className="panel-filter">
+        {[false,true].map(flag=><button key={String(flag)} className="text-button" aria-pressed={flag===general} disabled={!!pendingQuestion}
+          onClick={()=>{if(flag!==general){setGeneral(flag);setAuthorized(false);setChatTranscript(false)}}}>{flag?'通用知识':'本场会议'}</button>)}
+        {!general&&<button className="text-button" aria-pressed={chatTranscript} onClick={()=>setChatTranscript(value=>!value)}>{chatTranscript?'隐藏最近发言':'显示最近发言'}</button>}</div>
       {chatTranscript&&<div className="chat-transcript" aria-label="最近逐字稿">{detail.segments.slice(-5).map(part=><article key={part.id}>
         <button className="timestamp" onClick={()=>seek(part.startMs,part.source)}>{clock(part.startMs)}</button> {transcriptText(part)}
       </article>)}</div>}
-      <div className="panel-scroll chat-scroll">
-      {detail.chats.length===0&&!pendingQuestion&&<Empty icon={<MessageCircle size={22}/>} title="关于这场会议提问">根据本场逐字稿和笔记回答，点击引用可回听原话。</Empty>}
-      {detail.chats.map(item=><article key={item.id} className={'chat-message '+item.role}>
-        <small>{item.role==='user'?'我':'Copilot'}</small><Markdown content={item.content} evidence={item.evidence} seek={seek}/></article>)}
+      <div className="panel-scroll chat-scroll" ref={chatBox}>
+      {general&&!history.length&&!pendingQuestion&&<Empty icon={<MessageCircle size={22}/>} title="随时问个术语">只发送这次输入，不带会议或历史对话。回答来自模型知识，不联网查证。</Empty>}
+      {!general&&history.length===0&&!pendingQuestion&&<Empty icon={<MessageCircle size={22}/>} title="关于这场会议提问">根据本场逐字稿和笔记回答，点击引用可回听原话。</Empty>}
+      {history.map(item=><article key={item.id} className={'chat-message '+item.role}>
+        <small>{item.role==='user'?'我':general?'通用知识 · 未联网':'Copilot'}</small><Markdown content={item.content} evidence={item.evidence} seek={seek} plainLinks={general}/></article>)}
       {pendingQuestion&&<article className="chat-message user"><small>我</small><p>{pendingQuestion}</p></article>}
-      {activity.chat&&<article className="chat-message assistant"><small>Copilot · {activity.chat.message||'正在回答'}</small>
-        {activity.chat.delta&&<Markdown content={activity.chat.delta} seek={seek}/>}</article>}
+      {response&&<article className="chat-message assistant"><small>Copilot · {response.message||'正在回答'}</small>
+        {response.delta&&<Markdown content={response.delta} seek={seek} plainLinks={general}/>}</article>}
     </div>
       <form className="chat-form" onSubmit={async e=>{
         e.preventDefault();if(!question.trim()||!authorized||pendingQuestion)return
         setPendingQuestion(question.trim())
-        try{await go('ai:ask',detail.meeting.id,question,true);setQuestion('')}
+        try{
+          if(general){
+            if(!targetModel)throw Error('请先配置问答模型。')
+            await go('ai:general',detail.meeting.id,question,true,targetModel)
+          }else await go('ai:ask',detail.meeting.id,question,true)
+          setQuestion('')
+        }
         catch(err){notify(errorText(err),true)}finally{setPendingQuestion('')}
       }}>
-        <label className="check"><input type="checkbox" checked={authorized&&!detail.meeting.privateMode} disabled={detail.meeting.privateMode} onChange={e=>setAuthorized(e.target.checked)}/>允许将问题和本场会议内容发送给问答模型</label>
+        <label className="check"><input type="checkbox" checked={authorized&&!detail.meeting.privateMode} disabled={detail.meeting.privateMode} onChange={e=>setAuthorized(e.target.checked)}/>{general?'仅发送本次问题给 '+(targetModel?.model??'问答模型'):'允许将问题和本场会议内容发送给问答模型'}</label>
         <div className="question-box"><textarea rows={2} value={question} onChange={e=>setQuestion(e.target.value)} aria-label="会议问题"
-          disabled={detail.meeting.privateMode} placeholder={detail.meeting.privateMode?'敏感会议已禁用 AI':'例如，哪些收入数据还需要核实？'}/>
+          disabled={detail.meeting.privateMode||!!pendingQuestion} placeholder={detail.meeting.privateMode?'敏感会议已禁用 AI':general?'例如，什么是先进封装？':'例如，哪些收入数据还需要核实？'}/>
           <button className="icon" aria-label="发送问题" disabled={!question.trim()||!authorized||!!pendingQuestion||detail.meeting.privateMode}><Send size={16}/></button></div>
       </form></>}
     {editing&&<Modal title={'校正逐字稿 · '+clock(editing.startMs)} onClose={()=>{if(!saveBusy)setEditing(null)}}>

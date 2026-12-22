@@ -99,6 +99,7 @@ src/main/speaker-voice.ts
 src/main/templates.ts
 src/main/transcript-check.ts
 src/main/translation.ts
+src/main/updates.ts
 src/main/windows-media.ts
 src/main/word-template.ts
 src/preload/preload.ts
@@ -106,13 +107,16 @@ src/shared/aa-index.ts
 src/shared/aw-index.ts
 src/shared/aw-snapshot.ts
 src/shared/diligence.ts
+src/shared/hotwords.ts
 src/shared/meeting-cost.ts
+src/shared/minutes-view.ts
 src/shared/provider-catalog.ts
 src/shared/provider-presets.ts
 src/shared/readiness.ts
 src/shared/speakers.ts
 src/shared/transcript.ts
 src/shared/types.ts
+src/ui/agenda.tsx
 src/ui/agent-settings.tsx
 src/ui/base.tsx
 src/ui/capture.ts
@@ -131,6 +135,7 @@ src/ui/saved-asr.tsx
 src/ui/setup.tsx
 src/ui/style.css
 src/ui/transcript-feed.tsx
+src/ui/vocabulary.tsx
 src/ui/workspace.tsx
 src/web/client.ts
 src/web/server.ts
@@ -142,7 +147,9 @@ tests/feishu.test.ts
 tests/fixtures/meeting-replay.json
 tests/insights.test.ts
 tests/knowledge.test.ts
+tests/meeting-assistant.test.ts
 tests/meeting-cost.test.ts
+tests/minutes-view.test.ts
 tests/provider-catalog.test.ts
 tests/provider-upgrade.test.ts
 tests/public-board.test.ts

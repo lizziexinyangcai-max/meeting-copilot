@@ -1,3 +1,4 @@
+import { minutesText } from '../shared/minutes-view.ts'
 import { writeFile } from 'node:fs/promises'
 import { Document, HeadingLevel, Packer, PageOrientation, Paragraph, TextRun } from 'docx'
 import type { CitationMap, GeneratedDocument, MeetingDetail, WordLayout, WordTextStyle } from '../shared/types.ts'
@@ -63,7 +64,23 @@ function wordDocument(children:Paragraph[],layout?:WordLayout){
     styles:{default:{document:{run:{font:'PingFang SC',size:22}}}}})
 }
 
+function formattedMinutes(title:string,doc:GeneratedDocument,layout:WordLayout){
+  const lines=minutesText(doc.content).split(/\r?\n/).map(s=>s.trim()).filter(Boolean)
+  const clean=(s:string)=>s.replace(/^#{1,6}\s+/,'').replace(/\*\*/g,'').trim()
+  const hasTitle=/^#\s/.test(lines[0]??'')||clean(lines[0]??'')===title
+  const caption=hasTitle?clean(lines.shift()!):title
+  const paragraph=(text:string,style?:WordTextStyle)=>docParagraph(text,{name:layout.name,body:style})
+  return wordDocument([paragraph(caption,layout.title),...lines.map(line=>{
+    const text=clean(line).replace(/^[QA]\s*[:：]\s*/i,'')
+      .replace(/([一-鿿]) +(?=[a-zA-Z0-9])|([a-zA-Z0-9]) +(?=[一-鿿])/g,'$1$2')
+      .replace(/ +([。，；！？])/g,'$1')
+    const question=/^#|^\*\*.+\*\*$/.test(line)||/[？?]$/.test(text)||/^请介绍/.test(text)
+    return paragraph(text,question?layout.directHeading:layout.body)
+  })],layout)
+}
+
 export async function writeMinutesWord(path:string,title:string,doc:GeneratedDocument){
+  if(doc.wordLayout?.directHeading)return writeFile(path,await Packer.toBuffer(formattedMinutes(title,doc,doc.wordLayout)))
   const paragraphs=[docParagraph(title,doc.wordLayout,true),
     ...cleanCitations(doc.content,doc.evidence).split(/\r?\n/).map(line=>docParagraph(line,doc.wordLayout))]
   return writeFile(path,await Packer.toBuffer(wordDocument(paragraphs,doc.wordLayout)))

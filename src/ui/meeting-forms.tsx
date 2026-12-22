@@ -5,8 +5,13 @@ import { useSavedAsr } from './saved-asr'
 import { browserEdition, windowsDesktop } from '../web/client'
 import { errorText, go, meetingTypes, Modal, type Notify } from './base'
 
+import {AgendaInput} from './agenda'
+import {agendaLines} from '../shared/diligence'
+
 export function MeetingForm({initial,templates,onDismiss,onSubmit,isNew}: {initial:MeetingFields;templates:Template[];onDismiss:()=>void;onSubmit:(fields:MeetingFields)=>Promise<void>;isNew:boolean}) {
   const [fields,setFields]=useState(initial)
+  const [draft,setDraft]=useState('')
+  const [reading,setReading]=useState(false)
   const [error,setError]=useState('')
   const [pending,setPending]=useState(false)
   const field=(key:keyof MeetingFields,value:string|boolean)=>setFields(current=>({...current,[key]:value}))
@@ -16,7 +21,7 @@ export function MeetingForm({initial,templates,onDismiss,onSubmit,isNew}: {initi
   return <Modal title={isNew?'新建会议':'编辑会议信息'} onClose={()=>{if(!pending)onDismiss()}} wide>
     <form onSubmit={async e=>{
       e.preventDefault();setPending(true);setError('')
-      try{await onSubmit(fields)}catch(err){setError(errorText(err))}finally{setPending(false)}
+      try{if(!reading)await onSubmit(isNew?{...fields,agenda:agendaLines(draft)}:fields)}catch(err){setError(errorText(err))}finally{setPending(false)}
     }}>
       <div className="form-body">
         <label className="field">会议标题<input autoFocus required value={fields.title} placeholder="例如：创始人访谈" onChange={e=>field('title',e.target.value)}/></label>
@@ -27,11 +32,15 @@ export function MeetingForm({initial,templates,onDismiss,onSubmit,isNew}: {initi
           <label className="field">纪要模板<select value={fields.templateId} onChange={e=>field('templateId',e.target.value)}>{templates.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
         </div>
         <label className="field">会议目标<input value={fields.goal??''} onChange={e=>field('goal',e.target.value)}/></label>
+        {isNew&&<details className="agenda-create"><summary>会前问题清单 · 输入或导入</summary>
+          <AgendaInput value={draft} onChange={setDraft} busy={reading} setBusy={setReading}/>
+          <small>创建后可在「尽调问题」用问答模型扩展，随时勾选已问项。</small>
+        </details>}
         <label className="field">会议背景<textarea rows={3} value={fields.background} onChange={e=>field('background',e.target.value)}/></label>
         <label className="check"><input type="checkbox" checked={fields.privateMode} onChange={e=>field('privateMode',e.target.checked)}/>敏感会议 · 禁用外部转写和 AI</label>
         {error&&<p className="form-error" role="alert">{error}</p>}
       </div>
-      <footer className="modal-actions"><button type="button" className="button" onClick={onDismiss} disabled={pending}>取消</button><button className="button primary" disabled={pending}>{pending?'正在保存…':isNew?'创建会议':'保存'}</button></footer>
+      <footer className="modal-actions"><button type="button" className="button" onClick={onDismiss} disabled={pending}>取消</button><button className="button primary" disabled={pending||reading}>{pending?'正在保存…':isNew?'创建会议':'保存'}</button></footer>
     </form>
   </Modal>
 }
@@ -117,6 +126,17 @@ export function CaptureForm({meetingId,settings,sensitive,onClose,onStart,prefer
     return previous==='mic'||previous==='system'||previous==='both'?previous:(browserEdition?'mic':'both')
   })
   const [live,setLive]=useState(!!settings?.liveTranscribe && !sensitive)
+  const [preview,setPreview]=useState<{packs:string[];extra:string[]}>()
+  useEffect(()=>{
+    let active=true
+    setPreview(undefined)
+    if(live&&!sensitive&&settings?.contextHotwords!==false){
+      go('dictionary:candidates',meetingId).then(value=>{
+        if(active&&value.enabled)setPreview(value)
+      }).catch(()=>{})
+    }
+    return ()=>{active=false}
+  },[meetingId,live,sensitive,settings?.contextHotwords])
   const [removeEcho,setRemoveEcho]=useState(true)
   const [policy,setPolicy]=useState<AgentPolicy>()
   const [allowAgent,setAllowAgent]=useState(false)
@@ -150,7 +170,11 @@ export function CaptureForm({meetingId,settings,sensitive,onClose,onStart,prefer
         <p className="muted capture-tip">外放时减少麦克风重复收录的远端声音，保留你同时说的话。</p></div>)}
     {mode!=='system'&&<label className="field">麦克风设备<select disabled={pending} value={device} onChange={e=>setDevice(e.target.value)}>
       <option value="">系统默认设备</option>{(browserEdition||windowsDesktop||mode==='mic'?browser:native).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
-    <div className="notice"><ShieldCheck size={19}/><span>录音前请征得参会人同意。录音分段保存在本机。{sensitive?'敏感会议已关闭外部转写和 AI。':live&&canTranscribe?<>{'本场音频和专业热词将发送到以下转写服务。'}<small className="recipient">{settings?.asr.baseUrl}</small></>:'实时转写已关闭，录音不会发送到转写服务。'}</span></div>
+    {preview&&live&&canTranscribe&&!sensitive&&<details className="muted">
+      <summary>自动热词 · {preview.packs.join('、')||'暂无明确行业'} · 预计追加 {preview.extra.length} 个</summary>
+      <p className="term-preview">{preview.extra.join('　')||'暂无可追加的内置词。'} 转写期间会根据定稿重新匹配。</p>
+    </details>}
+    <div className="notice"><ShieldCheck size={19}/><span>录音前请征得参会人同意。录音分段保存在本机。{sensitive?'敏感会议已关闭外部转写和 AI。':live&&canTranscribe?<>{settings?.contextHotwords!==false?'本场音频和热词将发送至转写服务。根据主题、已纳入材料和定稿在本机自动选词，仅追加内置术语。':'本场音频和专业热词将发送到以下转写服务。'}<small className="recipient">{settings?.asr.baseUrl}</small></>:'实时转写已关闭，录音不会发送到转写服务。'}</span></div>
     <label className="check"><input type="checkbox" checked={live&&!!canTranscribe} disabled={!canTranscribe||pending} onChange={e=>setLive(e.target.checked)}/>实时转写{!canTranscribe&&('（'+unavailable+'）')}</label>
     {!browserEdition&&live&&canTranscribe&&translation&&<label className="check"><input type="checkbox" checked={allowTranslation} disabled={pending}
       onChange={e=>setAllowTranslation(e.target.checked)}/>实时英译中 · 允许将本场英文逐字稿发送给 {translation.model}（{translation.baseUrl}）</label>}

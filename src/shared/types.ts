@@ -2,7 +2,9 @@ export type Source = 'mic' | 'system' | 'import'
 export type Mode = 'mic' | 'system' | 'both'
 export type MeetingStatus = 'new' | 'recording' | 'paused' | 'processing' | 'review' | 'done' | 'failed'
 
+export interface AgendaItem {text:string;done:boolean}
 export interface MeetingFields {
+  agenda?:AgendaItem[]
   title: string
   company: string
   industry: string
@@ -63,6 +65,7 @@ export interface WordTextStyle {
   alignment?:'left'|'center'|'right'|'both'; before?:number; after?:number; line?:number
 }
 export interface WordLayout {
+  directHeading?:WordTextStyle
   name:string; title?:WordTextStyle; body?:WordTextStyle; headings?:WordTextStyle[]
   page?:{width?:number;height?:number;landscape?:boolean;top?:number;bottom?:number;left?:number;right?:number}
 }
@@ -83,6 +86,7 @@ export interface GeneratedDocument {
   wordLayout?:WordLayout
 }
 export interface ChatMessage {
+  general?:boolean
   id: string
   role: 'user' | 'assistant'
   content: string
@@ -101,7 +105,7 @@ export interface MeetingDetail {
   materialCount?:number
 }
 export interface Endpoint { baseUrl: string; model: string; hasKey: boolean }
-export interface Settings { savedProviders?:string[]; remembered?:import('./provider-catalog.ts').Remembered; hasAsrFileKey?:boolean; asr: Endpoint; llm: Endpoint; chatModel: string; liveTranscribe: boolean; theme: 'system' | 'light' | 'dark'; credentialAccess?: 'file-unavailable'|'keychain-unavailable'; taskDestinations?:Partial<Record<ModelTask,ModelDestination>> }
+export interface Settings { contextHotwords?:boolean; savedProviders?:string[]; remembered?:import('./provider-catalog.ts').Remembered; hasAsrFileKey?:boolean; asr: Endpoint; llm: Endpoint; chatModel: string; liveTranscribe: boolean; theme: 'system' | 'light' | 'dark'; credentialAccess?: 'file-unavailable'|'keychain-unavailable'; taskDestinations?:Partial<Record<ModelTask,ModelDestination>> }
 export type SettingsUpdate = Omit<Settings, 'asr' | 'llm' | 'credentialAccess' | 'hasAsrFileKey'> & { asr: Omit<Endpoint, 'hasKey'>; llm: Omit<Endpoint, 'hasKey'>; asrKey?: string; asrFileKey?: string; llmKey?: string }
 export interface CaptureState { meetingId: string; mode: Mode; phase: 'starting' | 'recording' | 'paused'; offsetFrame: number; streaming: boolean }
 export interface ChunkInput { startFrame: number; tracks: Partial<Record<Source, ArrayBuffer>> }
@@ -143,10 +147,14 @@ export interface Commands extends DesktopMaterialCommands, AgentPolicyCommands, 
   'template:list': { a: []; r: Template[] }
   'template:save': { a: [Template]; r: void }
   'template:delete': { a: [string]; r: void }
+  'dictionary:candidates': {a:[string];r:{enabled:boolean;packs:string[];extra:string[];auto:boolean;items:ReturnType<typeof import('./hotwords.ts').candidates>}}
+  'dictionary:auto': {a:[string,string,boolean];r:void}
   'dictionary:list': { a: []; r: DictionaryEntry[] }
   'dictionary:save': { a: [DictionaryEntry[]]; r: void }
   'dictionary:delete': { a: [string]; r: void }
   'ai:generate': { a: [string, string, DocMode, string, boolean]; r: GeneratedDocument|undefined }
+  'ai:general': {a:[string,string,boolean,ModelDestination];r:void}
+  'ai:expand': {a:[string,string,boolean,ModelDestination];r:string[]}
   'ai:ask': { a: [string, string, boolean]; r: void }
   'document:save': { a: [string, string, string]; r: void }
   'export:meeting': { a: [string, 'md' | 'docx' | 'txt' | 'json' | 'wav', string?]; r: boolean }
@@ -155,6 +163,10 @@ export interface Commands extends DesktopMaterialCommands, AgentPolicyCommands, 
   'app:privacy': { a: ['mic' | 'system']; r: void }
 }
 export interface DesktopDocumentCommands {
+  'agenda:read': {a:[string,ArrayBuffer];r:string}
+  'materials:retry': {a:[string,string];r:Material}
+  'app:updates':{a:[];r:{current:string;latest:string;available:boolean;asset:string}}
+  'app:release':{a:[string?];r:void}
   'app:aa-view': {a:[boolean];r:boolean}
   'app:aa-origin': {a:[];r:void}
   'app:portal': {a:[string,import('./provider-catalog.ts').Portal];r:void}

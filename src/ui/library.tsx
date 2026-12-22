@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Archive, AudioLines, BookOpen, ChevronRight, FileText, FolderClosed, Plus, Search, ShieldCheck, Star, Upload } from 'lucide-react'
+import { TermPacks } from './vocabulary'
 import { DevicePanel } from './setup'
 import { FeishuConfiguration } from './feishu'
 import { Models } from './models'
@@ -46,6 +47,22 @@ export function Library({page,meetings,query,results,onOpen,onNew,onSetup}:{
   </section>
 }
 
+function Updates({notify}:{notify:Notify}){
+  const [checking,setChecking]=useState(false)
+  const [result,setResult]=useState<{current:string;latest:string;available:boolean;asset:string}>()
+  const open=(version?:string)=>void go('app:release',version).catch(e=>notify(errorText(e),true))
+  return <section className="settings-section"><h2>应用更新</h2>
+    <p>手动连接 GitHub 检查正式版，不发送会议资料。下载后退出旧版，{windowsDesktop?'运行安装程序覆盖升级。便携版请解压到新目录。':'用新应用替换原应用。'}保留本机资料库，建议先备份。</p>
+    <div className="inline-actions"><button className="button compact" disabled={checking} onClick={async()=>{
+      setChecking(true);setResult(undefined)
+      try{setResult(await go('app:updates'))}catch{notify('无法检查更新，请稍后重试或打开 GitHub 发行页。',true)}finally{setChecking(false)}
+    }}>{checking?'正在检查…':'检查更新'}</button>
+    <button className="text-button" onClick={()=>open()}>GitHub 发行页 ↗</button></div>
+    {result&&<p role="status">当前 v{result.current} · {result.available?'发现新版 v'+result.latest:'暂无更新的正式版'}
+      {result.asset&&<>　<button className="button primary compact" onClick={()=>open(result.latest)}>下载 v{result.latest}</button></>}</p>}
+  </section>
+}
+
 export function SettingsPage({settings,notify,onSave,onBack,initial}: {initial?:string;onBack?:()=>void;settings:Settings;notify:Notify;onSave:(value:Settings)=>void}) {
   const [busy,setBusy]=useState(false)
   const [retrying,setRetrying]=useState(false)
@@ -64,6 +81,7 @@ export function SettingsPage({settings,notify,onSave,onBack,initial}: {initial?:
         }catch(error){notify(errorText(error),true)}finally{setRetrying(false)}
       }}>{retrying?'正在读取…':'重试读取'}</button>
     </div>}
+    {!browserEdition&&!onBack&&<Updates notify={notify}/>}
     <ProviderSettings settings={settings} initial={initial} onBack={onBack} notify={notify} onSave={onSave}/>
     {!browserEdition&&<><GlobalAgentSettings notify={notify}/><Models notify={notify} onRefresh={async()=>onSave(await go('settings:get'))}/><FeishuConfiguration notify={notify}/></>}
     {browserEdition?<section className="settings-section"><h2>浏览器录音权限</h2><p>在 Chrome 或 Edge 地址栏的网站权限中允许麦克风。共享音频时，按浏览器提示选择带声音的标签页或屏幕。</p></section>:
@@ -104,6 +122,7 @@ export function Resources({kind,templates,notify,onChange}:{
   return <section className="admin"><header className="admin-actions"><div><h1>{dictionary?'专业词库':'纪要模板'}</h1><p>{dictionary?'维护 ASR 热词，按项目或全局使用。校正规则供手工核对。':'管理用于生成纪要的 Prompt。'}</p></div>
     {dictionary&&<button className="button" onClick={()=>{setBulk('');setEdit({type:'bulk'})}}><Upload size={15}/>批量导入</button>}
     <button className="button primary" onClick={()=>setEdit(dictionary?{type:'term',item:{...emptyTerm}}:{type:'template',item:{id:'',name:'',prompt:'',builtin:false}})}><Plus size={16}/>{dictionary?'添加词条':'新建模板'}</button></header>
+    {dictionary&&<TermPacks terms={terms} notify={notify} refresh={refresh}/>}
     <div className="resource-list">{items.map(item=><article key={item.id} className="meeting-row">
       <span className="row-icon"><BookOpen size={17}/></span><span className="row-main"><strong>{item.head}</strong><small>{item.sub}</small></span>
       {'template' in item&&item.template.builtin?

@@ -1,4 +1,5 @@
 import { portalUrl, rememberModels } from '../shared/provider-catalog.ts'
+import {checkUpdate,updateURL} from './updates.ts'
 import { OfficialView } from './aa-view.ts'
 import { publicBoard } from './public-board.ts'
 import { localReading } from './aa-board.ts'
@@ -17,7 +18,8 @@ import { Store } from './database.ts'
 import { isSource, parseRange, recoverAudio, safeId, totalFrames, wavRange, exportTrack, RATE } from './audio.ts'
 import { Recording } from './recording.ts'
 import { AsrJobs } from './asr.ts'
-import { ask, citationsFor, evidenceFor, generate } from './ai.ts'
+import { expansionSuggestions } from '../shared/diligence.ts'
+import { ask, standalone, citationsFor, evidenceFor, generate } from './ai.ts'
 import { CompatibleAsr, CompatibleLlm, validateAsrEndpoint, validateBaseUrl } from './providers.ts'
 import { exportText, writeMinutesWord } from './exports.ts'
 import { DoubaoFileAsr, savedAudioProvider } from './doubao-file.ts'
@@ -230,6 +232,11 @@ async function initialize() {
     store.get(id)
     if (recording.active?.meetingId===id || asr.isRunning(id) || aiTasks.has(id) || filesBusy) throw Error('请先结束此会议正在进行的录音或模型任务。')
   }
+  const standaloneModel=async(id:string,target:import('../shared/types.ts').ModelDestination)=>{
+    const {destination,provider}=await modelFor('chat',id)
+    if(target?.model!==destination.model||target.baseUrl!==destination.baseUrl)throw Error('问答模型已变更，请刷新并重新确认发送目标。')
+    return provider
+  }
   const consent = (id:string, allowed:boolean) => {
     if (allowed!==true || store.get(id).privateMode) throw Error('当前会议未授权外部模型调用。')
   }
@@ -361,6 +368,13 @@ async function initialize() {
     'knowledge:exclude':(id,rules)=>knowledge.exclude(id,rules),
     'knowledge:scan':()=>knowledge.scan(true),
     'knowledge:list':query=>knowledge.list(undefined,query),
+    'agenda:read':async(name,data)=>{
+      const type=extname(name).slice(1).toLowerCase()
+      if(!(data instanceof ArrayBuffer)||data.byteLength>20*1024*1024||!['docx','txt','md','csv','pdf','xlsx'].includes(type))throw Error('请使用 20 MB 以内的问题清单文件。')
+      const parts=await parseInWorker(type,Buffer.from(data))
+      return parts.map(p=>p.text).join('\n')
+    },
+    'materials:retry':async(id,item)=>{const value=await knowledge.retry(id,item);changed(id);return value},
     'materials:list':id=>knowledge.list(id),
     'materials:pick':async id=>{
       const selection=await dialog.showOpenDialog(view(),{properties:['openFile','multiSelections'],filters:[{name:'会议材料',extensions:materialTypes}]})
@@ -526,7 +540,7 @@ async function initialize() {
         if(JSON.stringify(next)!==JSON.stringify(keys))await secrets.save(next)
         const value:Settings={remembered:rememberModels(previous),asr:{baseUrl:asrUrl,model:input.asr.model.trim(),hasKey:false},
           llm:{baseUrl:llmUrl,model:input.llm.model.trim(),hasKey:false},chatModel:input.chatModel.trim(),
-          liveTranscribe:!!input.liveTranscribe,theme:['light','dark'].includes(input.theme)?input.theme:'system'}
+          contextHotwords:input.contextHotwords??store.getSettings().contextHotwords??true,liveTranscribe:!!input.liveTranscribe,theme:['light','dark'].includes(input.theme)?input.theme:'system'}
         store.saveSettings(value)
         if(previous.llm.baseUrl!==value.llm.baseUrl || previous.llm.model!==value.llm.model
           || previous.chatModel!==value.chatModel || JSON.stringify(keys.llm)!==JSON.stringify(next.llm)){
@@ -583,9 +597,11 @@ async function initialize() {
     },
     'template:save':value=>{store.saveTemplate(value);changed()},
     'template:delete':id=>{store.db.prepare('DELETE FROM templates WHERE id=?').run(id);changed()},
+    'dictionary:candidates':id=>store.termSuggestions(id),
+    'dictionary:auto':(id,project,on)=>store.setLearning(id,project,on),
     'dictionary:list':()=>store.dictionary(),
     'dictionary:save':items=>{store.saveDictionary(items);changed()},
-    'dictionary:delete':id=>{store.db.prepare('DELETE FROM dictionary WHERE id=?').run(id);changed()},
+    'dictionary:delete':id=>{store.deleteTerm(id);changed()},
     'ai:generate':(id,templateId,mode,custom,allowed)=>modelTask(id,allowed,'generate',async signal=>{
       const {provider,destination}=await modelFor('documents',id)
       const material=store.detail(id)
@@ -599,6 +615,21 @@ async function initialize() {
       const document=store.addDocument(id,{...result,mode,model:destination.model,templateId,wordLayout:template.wordLayout})
       if(!['recording','paused','processing'].includes(store.get(id).status))store.update(id,{status:'done'})
       return document
+    }),
+    'ai:expand':(id,text,allowed,target)=>modelTask(id,allowed,'expand',async signal=>{
+      const provider=await standaloneModel(id,target)
+      consent(id,allowed)
+      const answer=await standalone(provider,text,'expand',signal)
+      signal.throwIfAborted()
+      return expansionSuggestions(text,answer)
+    }),
+    'ai:general':(id,text,allowed,target)=>modelTask(id,allowed,'general',async signal=>{
+      const provider=await standaloneModel(id,target)
+      consent(id,allowed)
+      const answer=await standalone(provider,text,'general',signal,
+        delta=>emit({kind:'activity',meetingId:id,operation:'general',delta}))
+      signal.throwIfAborted()
+      store.transaction(()=>{store.chat(id,'user',text.trim(),[],{},true);store.chat(id,'assistant',answer,[],{},true)})
     }),
     'ai:ask':(id,question,allowed)=>modelTask(id,allowed,'chat',async signal=>{
       if(!question.trim()||question.length>12000)throw Error('请输入有效的会议问题。')
@@ -625,7 +656,10 @@ async function initialize() {
       const selection=await dialog.showSaveDialog(view(),{defaultPath:title+' · 纪要 v'+document.version+'.docx',filters:[{name:'Word 文档',extensions:['docx']}]})
       if(selection.canceled||!selection.filePath)return false
       const path=/\.docx$/i.test(selection.filePath)?selection.filePath:selection.filePath+'.docx'
-      await writeMinutesWord(path,detail.meeting.title,document)
+      const updated=store.templates().find(t=>t.id===document.templateId)?.wordLayout
+      const old=document.wordLayout
+      const repair=old&&!old.directHeading&&old.body?.alignment==='center'&&updated?.directHeading&&updated.name===old.name
+      await writeMinutesWord(path,detail.meeting.title,repair?{...document,wordLayout:updated}:document)
       return true
     },
     'export:meeting':async(id,format,docId)=>{
@@ -684,6 +718,8 @@ async function initialize() {
         app.relaunch();app.quit();return true
       } finally {filesBusy=false}
     },
+    'app:updates':()=>checkUpdate(JSON.parse(readFileSync(join(__dirname,'package.json'),'utf8')).version),
+    'app:release':version=>shell.openExternal(updateURL(version)),
     'app:portal':(id,action)=>shell.openExternal(portalUrl(id,action)),
     'app:check':()=>checkDevice(audio,binary,speakers.enabled),
     'app:privacy':kind=>shell.openExternal(windows?(kind==='mic'?'ms-settings:privacy-microphone':'ms-settings:sound'):'x-apple.systempreferences:com.apple.preference.security?'+(kind==='mic'?'Privacy_Microphone':'Privacy_ScreenCapture')),

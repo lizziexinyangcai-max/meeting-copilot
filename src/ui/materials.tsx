@@ -19,12 +19,13 @@ export function PreviewDialog({preview,onClose}:{preview:Preview;onClose:()=>voi
   </Modal>
 }
 
-function Rows({items,onOpen,onEdit,onCopy}:{items:Material[];onOpen:(id:string)=>void;onEdit?:(item:Material)=>void;onCopy?:(id:string)=>void}){
+function Rows({items,onOpen,onEdit,onCopy,onRetry}:{items:Material[];onRetry?:(id:string)=>void;onOpen:(id:string)=>void;onEdit?:(item:Material)=>void;onCopy?:(id:string)=>void}){
   return <div className="material-rows">{items.map(item=><article className="material-row" key={item.id}>
     <FileText size={18}/><button className="material-name" type="button" onClick={()=>onOpen(item.id)}><strong>{item.name}</strong>
       <small>{item.path} · {item.type.toUpperCase()} · {Math.ceil(item.size/1024)} KB · 版本 {item.version}</small>
       {item.error&&<small className="danger-text">{item.error}</small>}
     </button>
+    {item.error&&onRetry&&<button className="button compact" onClick={()=>onRetry(item.id)}>重新解析</button>}
     {onEdit&&<button className="button compact" onClick={()=>onEdit(item)}>{item.included?'管理':'已排除'}</button>}
     {onCopy&&<button className="button compact" onClick={()=>onCopy(item.id)}>复制到本场</button>}
   </article>)}</div>
@@ -126,7 +127,7 @@ export function MeetingMaterials({meeting,settings,notify}:{meeting:Meeting;sett
         <button className="button compact" disabled={busy} onClick={()=>void act(async()=>{setHistory((await go('meeting:list')).filter(item=>item.id!==id));setHistorical([])})}>从历史会议选择</button>
       </div>
     </div>
-    <Rows items={items} onOpen={open} onEdit={item=>{setEditing(item);setRemoveCopy(false)}}/>
+    <Rows items={items} onOpen={open} onRetry={item=>{if(!busy)void act(()=>go('materials:retry',id,item))}} onEdit={item=>{setEditing(item);setRemoveCopy(false)}}/>
     {scope&&<section className="material-section"><div className="work-title"><div><h2>检索范围</h2></div>
       <button className="button compact" disabled={busy} onClick={()=>change({...scope,locked:!scope.locked})}>{scope.locked?'解锁范围':'锁定范围'}</button>
     </div>

@@ -382,3 +382,45 @@ test('仅配置豆包文件密钥时不启用流式转写，禁止把文件密�
   assert.throws(()=>updateProviderKeys(saved,{...defaults,asrFileKey:'new key'},doubao.baseUrl,deepseek.baseUrl))
   assert.throws(()=>updateProviderKeys(saved,{...defaults,asrFileKey:'new'},'https://example.org',deepseek.baseUrl))
 })
+
+test('会前主题与本场材料自动选词，定稿只在新连接加入内置词',async t=>{
+  const store=new Store(':memory:')
+  t.after(()=>store.db.close())
+  const id=store.create({...meeting,title:'芯片设计访谈',project:''}).meeting.id
+  const other=store.create({...meeting,title:'其他'}).meeting.id
+  const file=(mid:string,key:string,text:string,included=1)=>{
+    store.db.prepare(`INSERT INTO materials(id,meeting_id,path,name,type,size,mtime,hash,version,created_at,included)
+      VALUES(?,?,'upload',?,'txt',1,1,?,1,'2026',?)`).run(key,mid,key,key,included)
+    store.db.prepare("INSERT INTO material_chunks(material_id,location,content) VALUES(?,'1',?)").run(key,text)
+  }
+  file(id,'a','私密客户甲 光模块 硅光子 光引擎')
+  file(id,'b','托卡马克 量子计算',0)
+  file(other,'c','数控机床')
+  const calls:LiveAsrOptions[]=[]
+  const live=new LiveTranscription(store,id,{async transcribeFile(){return []},openLive(input){
+    calls.push(input)
+    let finish!:()=>void
+    const done=new Promise<void>(resolve=>{finish=resolve})
+    return {send(){},stop(){finish();return done},done}
+  }},()=>{})
+  live.send('mic',0,Buffer.alloc(16000*2*6))
+  assert(calls[0].words.includes('NRE'))
+  assert(calls[0].words.includes('CPO'))
+  for(const w of ['托卡马克','量子计算','数控机床','私密客户甲','灵巧手'])assert(!calls[0].words.includes(w))
+  live.durable('mic',16000*6)
+  for(const start of [0,4])calls[0].onFinal({text:'灵巧手「秘密客户」',start,end:start+1})
+  assert.equal(calls.length,1)
+  live.pause()
+  live.send('mic',16000*6,Buffer.alloc(3200))
+  assert(calls[1].words.includes('灵巧手'))
+  assert(!calls[1].words.includes('秘密客户'))
+  assert.equal(store.dictionary().length,0)
+  await live.finish()
+  store.db.prepare("INSERT INTO material_scopes VALUES(?,'library','[]',0)").run(id)
+  assert(!store.asrTerms(id).includes('CPO'))
+  store.saveSettings({...store.getSettings(),contextHotwords:false})
+  assert.deepEqual(store.asrTerms(id),[])
+  store.saveSettings({...store.getSettings(),contextHotwords:true})
+  store.update(id,{privateMode:true})
+  assert.deepEqual(store.asrTerms(id),[])
+})

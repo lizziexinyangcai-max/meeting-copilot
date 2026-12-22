@@ -254,8 +254,15 @@ function App(){
       showQuestions()
     }catch(error){notify(errorText(error),true);throw error}
   }
-  const exportItem=async(format:'md'|'docx'|'txt'|'json'|'wav')=>{
+  const exportItem=async(format:'minutes'|'md'|'docx'|'txt'|'json'|'wav')=>{
     if(!current)return
+    if(format==='minutes'){
+      const docs=detail?.meeting.id===current.id?detail.documents.filter(d=>d.mode!=='summary'):[]
+      const doc=docs.find(d=>d.id===version)??docs[0]
+      if(!doc)return notify('请先生成会议纪要。')
+      if(await go('document:word',current.id,doc.id))notify('Word 纪要已保存。')
+      return
+    }
     if(await go('export:meeting',current.id,format,version||undefined))notify('导出已完成。')
   }
 
@@ -298,7 +305,7 @@ function App(){
                   <button className={'icon '+(current.starred?'starred':'')} aria-label={current.starred?'取消星标会议':'星标会议'} title="星标会议" aria-pressed={current.starred}
                     onClick={()=>void run(()=>go('meeting:update',current.id,{starred:!current.starred}))}><Star size={17}/></button>
                   <details className="menu"><summary className="button compact"><ArrowDownToLine size={15}/>导出</summary><div className="menu-pop">{([
-                    ['md','Markdown'],['docx','Word · DOCX'],['txt','纯文本 · TXT'],['json','JSON'],['wav','原始音轨 · WAV'],
+                    ...(!browserEdition?[['minutes','纪要 Word · 按模板'] as const]:[]),['md','Markdown'],['docx','完整会议 Word · 含逐字稿'],['txt','纯文本 · TXT'],['json','JSON'],['wav','原始音轨 · WAV'],
                   ] as const).map(([format,label])=><button key={format} onClick={e=>{e.currentTarget.closest('details')?.removeAttribute('open');void run(()=>exportItem(format))}}>{label}</button>)}</div></details>
                   <button className="button compact" title="导入录音整理纪要" onClick={()=>setDialog('audio-import')}><Upload size={15}/>导入录音</button>
                   <button className="button primary compact" disabled={current.privateMode||!!activity.generate} onClick={()=>showGenerate('detailed')}><Sparkles size={16}/>生成纪要</button>
@@ -316,6 +323,7 @@ function App(){
                 {current.location&&<span>{current.location}</span>}{current.interviewee&&<span>{current.interviewee}</span>}
                 {current.project&&<span>{current.project}</span>}
                 {!browserEdition&&<button className="text-button" onClick={()=>setWorkspaceTab('materials')}>{detail.materialCount??0} 份材料</button>}
+                <button className="text-button" onClick={showQuestions}>问题清单{current.agenda?.length?' · '+current.agenda.filter(q=>!q.done).length+' 待问':''}</button>
                 {insightRuntime.enabled&&<span>{settings?.taskDestinations?.analysis?.model??(settings?.chatModel||settings?.llm.model)}</span>}
                 {current.tags.split(/[,，、]/).filter(x=>x.trim()).map((tag,i)=><span className="tag" key={tag+i}>{tag.trim()}</span>)}</div>
             </header>
@@ -366,6 +374,7 @@ function App(){
             return
           }
           openMeeting(value.meeting.id)
+          if(value.meeting.agenda?.length)showQuestions()
         }
         else if(current)await go('meeting:update',current.id,fields)
         setDialog(null)

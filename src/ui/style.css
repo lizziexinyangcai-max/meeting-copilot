@@ -497,3 +497,20 @@ button.record-status:hover{text-decoration:underline}
 .service-admin .provider-options{margin-block:12px 16px}
 .service-admin .provider-config{padding-top:16px}
 .service-admin .settings-footer{position:sticky;bottom:0;background:var(--bg);padding:11px 0;z-index:2;margin:0 0 8px}
+
+/* Private agenda and vocabulary */
+.agenda-create,.agenda-card{padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--paper)}
+.agenda-create summary,.term-packs summary{color:var(--accent);font-weight:650;cursor:pointer}
+.agenda-card{margin:12px 12px 0}
+.agenda-card .inline-actions,.agenda-suggestion{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.agenda-card .inline-actions{flex-wrap:wrap}
+.agenda-card .check span,.agenda-suggestion span{overflow-wrap:anywhere;line-height:1.6}
+.agenda-card .check{align-items:flex-start;margin-top:10px}
+.agenda-card .check input{margin-top:3px}
+.agenda-card .check input:checked+span{color:var(--muted);text-decoration:line-through}
+.agenda-input{padding:8px 0}
+.agenda-input .field{margin-bottom:8px}
+.agenda-input input[hidden]{display:none}
+.agenda-suggestion{padding:10px 0;border-top:1px solid var(--line)}
+.term-preview{line-height:2;overflow-wrap:anywhere}
+.term-packs{margin-bottom:12px}

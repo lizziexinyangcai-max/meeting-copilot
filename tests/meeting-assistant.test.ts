@@ -1,0 +1,125 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {mkdtemp,rm} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {createServer} from 'node:http'
+import {Store} from '../src/main/database.ts'
+import {AsrJobs} from '../src/main/asr.ts'
+import {webService} from '../src/web/service.ts'
+import {agendaLines,expansionSuggestions,visibleQuestions} from '../src/shared/diligence.ts'
+import {entriesFor,packs,matchingPacks,candidates} from '../src/shared/hotwords.ts'
+import {checkUpdate,installer,newer,updateURL} from '../src/main/updates.ts'
+const fields={title:'仅限测试的标题',company:'',industry:'',type:'访谈',startedAt:'',location:'',interviewee:'',participants:'',
+  tags:'',background:'',project:'测试项目',templateId:'pitch',privateMode:false}
+
+test('问题清单保留勾选状态、去重、过滤已经准备的问题',()=>{
+  const items=agendaLines('1. 谁付费？\n- 谁付费?\n2、合同期多长？')
+  assert.equal(items.length,2)
+  items[0].done=true
+  assert.equal(agendaLines('谁付费?',items)[0].done,true)
+  assert.deepEqual(expansionSuggestions('谁付费？','1. 谁付费？\n2. 如何定价？\n如何定价?\n说明'),['如何定价？'])
+  assert.throws(()=>agendaLines('x'.repeat(401)))
+  assert.deepEqual(visibleQuestions({updatedAt:null,topics:[],questions:[{id:'1',question:'谁付费？',reason:'',status:'open',evidence:[]}]},[],items),[])
+})
+
+test('转写结束仅在已开启项目内学习，手工词优先，删除后不再学习，重启仍生效',async t=>{
+  const root=await mkdtemp(join(tmpdir(),'mc-terms-'))
+  const path=join(root,'db.sqlite')
+  let store=new Store(path)
+  t.after(async()=>{store.db.close();await rm(root,{recursive:true,force:true})})
+  const {meeting:{id}}=store.create({...fields,agenda:agendaLines('谁付费？')})
+  const add=(n:number,startMs:number,raw:string,confidence=1,corrected:string|null=null)=>store.appendLiveSegment(id,'test',
+    {id:'s'+n,source:'system',startMs,endMs:startMs+100,raw,confidence,corrected,starred:false})
+  add(1,0,'先进封装 FPGA ARR QXYZ')
+  add(2,500,'先进封装 FPGA ARR QXYZ')
+  add(3,5000,'先进封装 FPGA ARR QXYZ 量化精度')
+  add(4,10000,'先进封装 FPGA ARR QXYZ 量化精度',0.2)
+  assert.equal(store.learnTerms(id),0)
+  store.setLearning(id,fields.project,true)
+  assert.equal(store.learnTerms(id),0)
+  add(5,15000,'错误',0.2,'先进封装 FPGA ARR QXYZ')
+  store.saveDictionary(entriesFor(['ARR','arr'],[],'','人工'))
+  const jobs=new AsrJobs(store,root,async()=>({transcribeFile:async()=>{throw Error('没有音频不应调用')}}),()=>{})
+  await jobs.start(id,false)
+  assert.deepEqual(new Set(store.terms(fields.project)),new Set(['先进封装','FPGA','ARR']))
+  assert.deepEqual(store.terms('其他项目'),['ARR'])
+  assert.deepEqual(store.termSuggestions(id).items.map(x=>x.term),['QXYZ'])
+  assert(!entriesFor(packs['半导体'],store.dictionary(),fields.project,'芯片').some(x=>x.term==='FPGA'))
+  store.deleteTerm(store.dictionary().find(x=>x.term==='FPGA')!.id)
+  store.db.close()
+  store=new Store(path)
+  assert.equal(store.learnTerms(id),0)
+  assert.equal(store.termSuggestions(id).auto,true)
+  assert.equal(store.get(id).agenda?.[0].text,'谁付费？')
+  store.update(id,{privateMode:true})
+  assert.deepEqual(store.termSuggestions(id).items,[])
+  assert.equal(store.learnTerms(id),0)
+  assert.throws(()=>store.setLearning(id,fields.project,true))
+})
+
+test('通用知识和扩展问题通过兼容接口发送，隔离会议上下文并校验授权、模型与敏感模式',async t=>{
+  const calls:string[]=[]
+  const server=createServer(async(req,res)=>{
+    let body=''
+    for await(const chunk of req)body+=chunk
+    calls.push(body)
+    res.writeHead(200,{'Content-Type':'application/json'})
+    res.end(JSON.stringify({choices:[{message:{content:'合同期限有多长？'}}]}))
+  })
+  await new Promise<void>((ok,fail)=>server.once('error',fail).listen(0,'127.0.0.1',ok))
+  t.after(()=>{server.close()})
+  const addr=server.address()
+  if(!addr||typeof addr==='string')throw Error('missing port')
+  const root=await mkdtemp(join(tmpdir(),'mc-questions-'))
+  const store=new Store(':memory:')
+  const service=await webService(root,store,root,()=>{})
+  t.after(async()=>{await service.close();store.db.close();await rm(root,{recursive:true,force:true})})
+  const target={baseUrl:'http://127.0.0.1:'+addr.port+'/v1',model:'local-test'}
+  store.saveSettings({...store.getSettings(),chatModel:'',llm:{...target,hasKey:false}})
+  const id=store.create(fields).meeting.id
+  const invoke=(key:string,text:string,yes=true,model=target)=>service.invoke(key,[id,text,yes,model],'local')
+  await assert.rejects(invoke('ai:general','no',false))
+  await assert.rejects(invoke('ai:expand','no',true,{...target,model:'stale'}))
+  await invoke('ai:general','非会议问题')
+  store.note(id,'唯一的会议原文')
+  assert.deepEqual(await invoke('ai:expand','谁付款？'),['合同期限有多长？'])
+  await invoke('ai:ask','会议问题')
+  assert.equal(calls.length,3)
+  assert.doesNotMatch(calls[0]+calls[1],/唯一的会议原文|仅限测试的标题/)
+  assert.doesNotMatch(calls[1]+calls[2],/非会议问题/)
+  assert.match(calls[2],/唯一的会议原文/)
+  assert.deepEqual(store.detail(id).chats.map(x=>!!x.general),[true,true,false,false])
+  store.update(id,{privateMode:true})
+  await assert.rejects(invoke('ai:general','no'))
+  await assert.rejects(invoke('ai:expand','no'))
+  assert.equal(calls.length,3)
+})
+
+test('更新检查只认正式版本，按系统选择官方文件，不采用外部下载地址',async()=>{
+  assert(newer('1.10.0','1.9.0'))
+  assert(!newer('1.3.1','1.4.0'))
+  assert.throws(()=>updateURL('1.4.1/../../bad'))
+  assert.equal(installer('1.4.1','win32','x64'),'Meeting-Copilot-1.4.1-Windows-x64-Setup.exe')
+  assert.equal(installer('1.4.1','darwin','arm64'),'Meeting-Copilot-1.4.1-macOS-arm64.dmg')
+  const data={tag_name:'v1.4.1',draft:false,prerelease:false,assets:[{name:installer('1.4.1'),state:'uploaded',browser_download_url:'https://invalid.test'}]}
+  const result=await checkUpdate('1.4.0',async()=>Response.json(data))
+  assert(result.available)
+  assert.match(updateURL(result.latest),/^https:\/\/github.com\/lizziexinyangcai-max\/meeting-copilot\/releases\/download\//)
+  await assert.rejects(checkUpdate('1.4.0',async()=>Response.json({...data,prerelease:true})))
+})
+
+test('行业词包支持跨领域检索、完整型号匹配和项目去重',()=>{
+  assert(matchingPacks(' ｎｒｅ ').includes('芯片设计与定制'))
+  assert(matchingPacks('短剧').includes('短剧与视频制作'))
+  for(const [name,words] of Object.entries(packs)){
+    assert.equal(entriesFor(words,[],'',name).length,words.length)
+    assert(words.length<=200)
+  }
+  const detect=(raw:string)=>candidates([0,4000].map(startMs=>({startMs,raw,corrected:null,confidence:1})) as Parameters<typeof candidates>[0],[])
+  assert.deepEqual(detect('1x6T 11.6T 1.6Tb'),[])
+  const terms=detect('NRE和1.6T，还有HBM3E和灵巧手')
+  for(const term of ['NRE','1.6T','HBM3E','灵巧手'])assert(terms.some(t=>t.term===term&&t.builtin))
+  const global=entriesFor(packs['半导体'],[],'','半导体')
+  assert(!entriesFor(packs['芯片设计与定制'],global,'项目','定制').some(t=>t.term==='ASIC'))
+})
