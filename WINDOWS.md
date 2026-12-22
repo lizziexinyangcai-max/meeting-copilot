@@ -2,9 +2,9 @@
 
 面向 Windows 10 / 11 x64（Intel 或 AMD 64 位）。此包尚未进行 Windows 实机录音验收，也没有项目发布者的代码签名。首次试用请用非敏感内容并保留备用录音。请从可信来源获取完整压缩包，遵循设备安全策略，无需管理员权限。
 
-## 下载 v1.4.0
+## 下载 v1.5.0
 
-[安装版 EXE](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.4.0/Meeting-Copilot-1.4.0-Windows-x64-Setup.exe) · [便携版 ZIP](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.4.0/Meeting-Copilot-1.4.0-Windows-x64.zip) · [校验文件](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.4.0/SHA256SUMS.txt)
+[安装版 EXE](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.5.0/Meeting-Copilot-1.5.0-Windows-x64-Setup.exe) · [便携版 ZIP](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.5.0/Meeting-Copilot-1.5.0-Windows-x64.zip) · [校验文件](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.5.0/SHA256SUMS.txt)
 
 推荐安装版。退出正在运行的旧版，双击安装文件，安装到当前用户的本机程序目录。完成后从开始菜单启动。卸载时在「设置 → 应用」中选择 Meeting Copilot，会议资料和凭据仍保留在当前 Windows 账户中。无需编译。便携版请按下方第一步启动。
 
