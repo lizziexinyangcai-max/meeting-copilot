@@ -1,5 +1,6 @@
 import { portalUrl, rememberModels } from '../shared/provider-catalog.ts'
-import {checkUpdate,updateURL} from './updates.ts'
+import {spawn} from 'node:child_process'
+import {checkUpdate,updateURL,downloadUpdate} from './updates.ts'
 import { OfficialView } from './aa-view.ts'
 import { publicBoard } from './public-board.ts'
 import { localReading } from './aa-board.ts'
@@ -278,6 +279,44 @@ async function initialize() {
     request:(url,init)=>session.fromPartition('public-benchmarks',{cache:false}).fetch(url,init),
   })
   app.once('will-quit',ranks.close)
+  const version=JSON.parse(readFileSync(join(__dirname,'package.json'),'utf8')).version
+  const installed=windows&&!!process.env.LOCALAPPDATA&&process.execPath.toLowerCase()===
+    join(process.env.LOCALAPPDATA,'Programs','Meeting Copilot','Meeting Copilot.exe').toLowerCase()
+  const checkRelease=()=>checkUpdate(version,fetch,windows&&!installed)
+  let percent=-1,installing=false
+  const updateBusy=()=>busy()||settingsBusy||restoring||installing
+  function preference(on?:boolean){
+    if(typeof on==='boolean')store.db.prepare("INSERT OR REPLACE INTO agent_policies VALUES('desktop','updates',?)").run(String(on))
+    return store.db.prepare("SELECT data FROM agent_policies WHERE scope='desktop' AND key='updates'").get()?.data!=='false'
+  }
+  async function upgrade(target:string){
+    if(updateBusy()||percent>=0)throw Error('请等待录音、转写或其他任务结束。')
+    percent=0
+    try{
+      const release=await checkRelease()
+      if(release.latest!==target||!release.available||!release.asset)throw Error('版本已变化，请重新检查更新。')
+      if(updateBusy())throw Error('请在会议结束后再更新。')
+      const choice=await dialog.showMessageBox(view(),{type:'info',title:'懂王更新',message:'升级到 v'+target+'？',
+        detail:(installed?'下载校验完成后将退出、安装并重启。安装包暂无发布者签名。':windows?'下载便携版 ZIP，解压至新目录使用。':'下载并打开 DMG，请退出后拖入应用程序目录替换。')+' 同一账户沿用会议库和设置。建议先备份。',
+        buttons:['取消',installed?'更新并重启':'下载安装包'],defaultId:1,cancelId:0})
+      if(!choice.response)return ''
+      if(updateBusy())throw Error('请在会议结束后再更新。')
+      const path=await downloadUpdate(release,app.getPath('downloads'),n=>{percent=n;win?.setProgressBar(n/100)})
+      if(updateBusy())return '已保存到下载目录，当前任务结束后可手动安装。'
+      if(installed){
+        installing=true
+        try{
+          const child=spawn(path,['/S','/MCUPDATE'],{detached:true,stdio:'ignore',shell:false})
+          await new Promise<void>((resolve,reject)=>{child.once('error',reject);child.once('spawn',resolve)})
+          child.unref()
+          app.quit()
+          return ''
+        }catch{installing=false;throw Error('无法启动安装程序，请从下载目录手动运行。')}
+      }
+      if(windows||await shell.openPath(path))shell.showItemInFolder(path)
+      return '已校验并保存到下载目录。'
+    }finally{percent=-1;win?.setProgressBar(-1)}
+  }
   const handlers: HandlerTable = {
     'feishu:get':()=>feishu.settings(),
     'feishu:save':async(input,key)=>{
@@ -718,7 +757,10 @@ async function initialize() {
         app.relaunch();app.quit();return true
       } finally {filesBusy=false}
     },
-    'app:updates':()=>checkUpdate(JSON.parse(readFileSync(join(__dirname,'package.json'),'utf8')).version),
+    'app:updates':checkRelease,
+    'app:update-pref':preference,
+    'app:update-now':upgrade,
+    'app:update-progress':()=>percent,
     'app:release':version=>shell.openExternal(updateURL(version)),
     'app:portal':(id,action)=>shell.openExternal(portalUrl(id,action)),
     'app:check':()=>checkDevice(audio,binary,speakers.enabled),
@@ -726,7 +768,7 @@ async function initialize() {
   }
   const allowed = (url?: string) => !!url && url.split('#')[0]===uiUrl
   ipcMain.handle('meeting-copilot:invoke',(event,command,args)=>{
-    if(restoring || !allowed(event.senderFrame?.url) || event.sender!==win?.webContents || !Object.hasOwn(handlers,command)||!Array.isArray(args))throw Error('该操作不可用。')
+    if(installing || restoring || !allowed(event.senderFrame?.url) || event.sender!==win?.webContents || !Object.hasOwn(handlers,command)||!Array.isArray(args))throw Error('该操作不可用。')
     return (handlers[command as keyof Commands] as (...args:unknown[])=>unknown)(...args)
   })
   if(windows){
@@ -752,6 +794,15 @@ async function initialize() {
   })
   nativeTheme.themeSource=store.getSettings().theme
   const first=createWindow()
+  if(!smoke&&app.isPackaged&&preference())setTimeout(async()=>{
+    if(updateBusy()||!win||!preference()||percent>=0)return
+    const release=await checkRelease().catch(()=>null)
+    if(!release?.asset||!win||!win.isFocused()||updateBusy()||!preference()||percent>=0)return
+    try{
+      const note=await upgrade(release.latest)
+      if(note&&win&&!updateBusy())void dialog.showMessageBox(win,{message:note})
+    }catch{if(win&&!updateBusy())void dialog.showMessageBox(win,{message:'更新未完成，可在设置中重试或访问 GitHub 发行页。'})}
+  },12000)
   if(smoke) {
     first.webContents.once('did-finish-load',async()=>{
       try{

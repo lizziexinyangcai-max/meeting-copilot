@@ -62,6 +62,10 @@ jobs:
           $env:MC_TEST_EXECUTABLE = Join-Path $dir 'Meeting Copilot.exe'
           node scripts/test-setup.mjs --public-only --worklet
           if ($LASTEXITCODE -ne 0) { throw "Startup failed" }
+          $upgrade = Start-Process -FilePath $setup -ArgumentList '/S /MCUPDATE /NOLAUNCH' -PassThru -Wait
+          if ($upgrade.ExitCode -ne 0) { throw "Upgrade failed" }
+          node scripts/test-setup.mjs --public-only --worklet
+          if ($LASTEXITCODE -ne 0) { throw "Upgrade startup failed" }
           Set-Content (Join-Path $dir 'preserve.txt') 'test'
           $uninstall = Start-Process -FilePath (Join-Path $dir 'Uninstall.exe') -ArgumentList '/S' -PassThru -Wait
           if ($uninstall.ExitCode -ne 0 -or (Test-Path $env:MC_TEST_EXECUTABLE) -or !(Test-Path (Join-Path $dir 'preserve.txt'))) { throw "Uninstall check failed" }

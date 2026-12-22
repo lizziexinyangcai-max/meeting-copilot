@@ -123,3 +123,32 @@ test('行业词包支持跨领域检索、完整型号匹配和项目去重',()=
   const global=entriesFor(packs['半导体'],[],'','半导体')
   assert(!entriesFor(packs['芯片设计与定制'],global,'项目','定制').some(t=>t.term==='ASIC'))
 })
+
+test('更新只接受正式版固定路径和匹配的文件大小、SHA-256，拒绝降级与站外重定向',async t=>{
+  const {downloadUpdate}=await import('../src/main/updates.ts')
+  const {createHash}=await import('node:crypto')
+  const {readFile}=await import('node:fs/promises')
+  const root=await mkdtemp(join(tmpdir(),'mc-releases-'))
+  t.after(()=>rm(root,{recursive:true,force:true}))
+  const body='release-test'
+  const digest='sha256:'+createHash('sha256').update(body).digest('hex')
+  const name='Meeting-Copilot-1.5.1-Windows-x64.zip'
+  const release=await checkUpdate('1.5.0',async()=>Response.json({tag_name:'v1.5.1',draft:false,prerelease:false,
+    assets:[{name,state:'uploaded',digest,size:body.length,browser_download_url:'https://invalid.test'}]}),true)
+  const progress:number[]=[]
+  const file=await downloadUpdate(release,root,n=>progress.push(n),async url=>{
+    assert.equal(String(url),'https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.5.1/'+name)
+    return new Response(body)
+  })
+  assert.equal(await readFile(file,'utf8'),body)
+  assert.equal(progress.at(-1),100)
+  for(const change of [{current:'1.5.2'},{asset:'../unsafe.exe'},{digest:''},{size:0}]){
+    let contacted=false
+    await assert.rejects(downloadUpdate({...release,...change},root,()=>{},async()=>{contacted=true;return new Response(body)}))
+    assert(!contacted)
+  }
+  for(const invalid of ['bad',body+'!',body.toUpperCase()]){
+    await assert.rejects(downloadUpdate(release,root,()=>{},async()=>new Response(invalid)),/校验|大小/)
+  }
+  await assert.rejects(downloadUpdate(release,root,()=>{},async()=>Response.redirect('https://invalid.test')),/地址异常/)
+})

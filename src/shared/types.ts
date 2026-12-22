@@ -165,6 +165,9 @@ export interface Commands extends DesktopMaterialCommands, AgentPolicyCommands, 
 export interface DesktopDocumentCommands {
   'agenda:read': {a:[string,ArrayBuffer];r:string}
   'materials:retry': {a:[string,string];r:Material}
+  'app:update-now':{a:[string];r:string}
+  'app:update-pref':{a:[boolean?];r:boolean}
+  'app:update-progress':{a:[];r:number}
   'app:updates':{a:[];r:{current:string;latest:string;available:boolean;asset:string}}
   'app:release':{a:[string?];r:void}
   'app:aa-view': {a:[boolean];r:boolean}

@@ -48,18 +48,33 @@ export function Library({page,meetings,query,results,onOpen,onNew,onSetup}:{
 }
 
 function Updates({notify}:{notify:Notify}){
+  const [automatic,setAutomatic]=useState<boolean>()
+  const [progress,setProgress]=useState(-1)
+  useEffect(()=>{void go('app:update-pref').then(setAutomatic).catch(()=>{})},[])
+  useEffect(()=>{
+    if(progress<0)return
+    const timer=setInterval(()=>void go('app:update-progress').then(n=>{if(n>=0)setProgress(n)}).catch(()=>{}),500)
+    return ()=>clearInterval(timer)
+  },[progress>=0])
+  async function download(version:string){
+    setProgress(0)
+    try{const message=await go('app:update-now',version);if(message)notify(message)}
+    catch(e){notify(errorText(e),true)}finally{setProgress(-1)}
+  }
   const [checking,setChecking]=useState(false)
   const [result,setResult]=useState<{current:string;latest:string;available:boolean;asset:string}>()
   const open=(version?:string)=>void go('app:release',version).catch(e=>notify(errorText(e),true))
   return <section className="settings-section"><h2>应用更新</h2>
-    <p>手动连接 GitHub 检查正式版，不发送会议资料。下载后退出旧版，{windowsDesktop?'运行安装程序覆盖升级。便携版请解压到新目录。':'用新应用替换原应用。'}保留本机资料库，建议先备份。</p>
+    <label className="check"><input type="checkbox" disabled={automatic===undefined} checked={!!automatic} onChange={e=>void go('app:update-pref',e.target.checked).then(setAutomatic).catch(e=>notify(errorText(e),true))}/>启动时自动检查 GitHub 正式版</label>
+    <p>检查时不发送会议资料。确认后才下载并校验。{windowsDesktop?'安装版自动重启，便携版请解压到新目录。':'打开 DMG 后，请退出旧版并拖入应用程序目录替换。'}同机同账户沿用本地设置，建议先备份。</p>
+    {progress>=0&&<p role="status"><progress value={progress} max="100"/> {progress}%</p>}
     <div className="inline-actions"><button className="button compact" disabled={checking} onClick={async()=>{
       setChecking(true);setResult(undefined)
       try{setResult(await go('app:updates'))}catch{notify('无法检查更新，请稍后重试或打开 GitHub 发行页。',true)}finally{setChecking(false)}
     }}>{checking?'正在检查…':'检查更新'}</button>
     <button className="text-button" onClick={()=>open()}>GitHub 发行页 ↗</button></div>
     {result&&<p role="status">当前 v{result.current} · {result.available?'发现新版 v'+result.latest:'暂无更新的正式版'}
-      {result.asset&&<>　<button className="button primary compact" onClick={()=>open(result.latest)}>下载 v{result.latest}</button></>}</p>}
+      {result.asset&&<>　<button className="button primary compact" disabled={progress>=0} onClick={()=>void download(result.latest)}>更新到 v{result.latest}</button></>}</p>}
   </section>
 }
 
