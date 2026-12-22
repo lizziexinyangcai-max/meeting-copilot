@@ -15,6 +15,12 @@ SECURITY.md
 WEB.md
 WINDOWS.md
 docs/cover.svg
+docs/images/comic-1.jpg
+docs/images/comic-2.jpg
+docs/images/comic-3.jpg
+docs/images/comic-4.jpg
+docs/images/comic-5.jpg
+docs/images/comic-6.jpg
 docs/images/diligence.png
 docs/images/minutes.png
 docs/images/workspace.png

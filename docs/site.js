@@ -78,3 +78,31 @@ bilingual.addEventListener('click',()=>{
 })
 selectFeature('transcript')
 tour.classList.add('interactive')
+
+{
+  const reader=document.querySelector('.comics dialog')
+  const pages=[...document.querySelectorAll('.panels a')]
+  const [prev,next,closeReader]=reader.querySelectorAll('button')
+  const image=reader.querySelector('img')
+  let index=0
+  function showPage(n){
+    index=(n+pages.length)%pages.length
+    image.src=pages[index].href
+    image.alt=pages[index].querySelector('img').alt
+    reader.querySelector('output').textContent=(index+1)+' / '+pages.length
+    if(!reader.open)reader.showModal()
+    reader.scrollTop=0
+  }
+  pages.forEach((a,i)=>a.addEventListener('click',event=>{
+    if(event.ctrlKey||event.metaKey||event.shiftKey||!reader.showModal)return
+    event.preventDefault()
+    showPage(i)
+  }))
+  prev.onclick=()=>showPage(index-1)
+  next.onclick=()=>showPage(index+1)
+  closeReader.onclick=()=>reader.close()
+  reader.addEventListener('keydown',event=>{
+    if(event.key==='ArrowLeft')prev.click()
+    if(event.key==='ArrowRight')next.click()
+  })
+}

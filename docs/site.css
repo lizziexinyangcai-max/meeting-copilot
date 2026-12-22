@@ -213,3 +213,23 @@ footer span{order:3;width:100%}aside{padding-top:0}
 }
 @media(max-width:360px){.brand{font-size:18px}.brand svg{width:25px}nav{font-size:12px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.note{transform:none}}
+
+.comics{padding:72px 0}
+.comics h2{margin:12px 0}
+.panels{display:grid;grid-template-columns:repeat(3,1fr);gap:26px;margin:32px 0}
+.panels a{display:block;background:white;text-decoration:none;border:2px solid;border-radius:18px;overflow:hidden;box-shadow:4px 5px var(--ink)}
+.panels a:hover,.panels a:focus-visible{box-shadow:4px 5px var(--orange)}
+.panels img{display:block;width:100%;height:auto}
+.panels span{display:block;padding:11px 17px;font-weight:700;border-top:1px solid var(--ink)}
+.comic-note{font-size:14px;max-width:78ch}
+.comics dialog{padding:0;border:none;border-radius:14px;background:var(--paper);color:var(--ink);width:min(96vw,640px);max-height:96dvh;margin:auto}
+.comics dialog::backdrop{background:#062820de}
+.comics dialog div{display:flex;align-items:center;justify-content:space-evenly;position:sticky;top:0;background:var(--paper)}
+.comics dialog button{font:inherit;color:inherit;font-weight:bold;border:none;background:transparent;padding:12px 6px;cursor:pointer}
+.comics dialog img{display:block;width:100%}
+body:has(.comics dialog[open]){overflow:hidden}
+@media(max-width:760px){
+.panels{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 6px 12px 0;gap:16px}
+.panels a{flex:0 0 min(86%,345px);scroll-snap-align:start}
+.comics{padding:42px 0}
+nav a[href="#try"]{display:none}}
