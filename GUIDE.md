@@ -65,9 +65,9 @@ Meeting Copilot 是面向个人 VC / PE 投资会议的本地优先桌面工作�
 
 ### 已打包应用
 
-1. 查看苹果菜单中的「关于本机」，下载对应的 [Apple 芯片版](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.5.0/Meeting-Copilot-1.5.0-macOS-arm64.dmg) 或 [Intel 版](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.5.0/Meeting-Copilot-1.5.0-macOS-x64.dmg)。打开 DMG，将 Meeting Copilot 拖入「应用程序」。系统里显示的应用名是 Meeting Copilot。已经使用本机固定启动器的用户可以继续原有更新方式，避免同时开启两个版本。
+1. 查看苹果菜单中的「关于本机」，下载对应的 [Apple 芯片版](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.5.1/Meeting-Copilot-1.5.1-macOS-arm64.dmg) 或 [Intel 版](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.5.1/Meeting-Copilot-1.5.1-macOS-x64.dmg)。打开 DMG，将 Meeting Copilot 拖入「应用程序」。系统里显示的应用名是 Meeting Copilot。已经使用本机固定启动器的用户可以继续原有更新方式，避免同时开启两个版本。
 2. 弹出磁盘镜像，从「应用程序」打开 Meeting Copilot。升级前请备份会议并退出旧版。
-3. 公开安装包使用临时签名，尚未通过 Apple 公证。首次启动可能显示安全提示。请核对官方来源和 [校验值](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.5.0/SHA256SUMS.txt)，参阅 [Apple 的应用安全说明](https://support.apple.com/zh-cn/102445)，遵循设备管理策略。遇到受损或恶意软件警告请停止安装。
+3. 公开安装包使用临时签名，尚未通过 Apple 公证。首次启动可能显示安全提示。请核对官方来源和 [校验值](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.5.1/SHA256SUMS.txt)，参阅 [Apple 的应用安全说明](https://support.apple.com/zh-cn/102445)，遵循设备管理策略。遇到受损或恶意软件警告请停止安装。
 
 需要 macOS 15 或更新版本。已在 Apple Silicon 和 macOS 26.6.2 上构建。首次打开不需要账号或 API Key。
 
@@ -252,7 +252,7 @@ npm run package:mac
 3. 若会议仍在但凭据无法读取，Mac 请确认是自己启动的可信应用请求钥匙串权限，再授权并在设置重试。Windows 请用原账户。若会议列表也为空，请先核对系统账户、桌面版与网页版，避免直接恢复覆盖。
 4. 换电脑、换系统账户或删除本地数据后可能需要重新配置。反馈只提供版本号、系统、安装方式和脱敏的错误提示。
 
-### 1.5.0 应用内更新
+### 应用内更新（自 1.5.0 起）
 
 首次从 1.4.0 或更早版本升级，需手动安装一次。以后桌面版启动约 12 秒后在空闲时向 GitHub 查询正式版，不发送会议内容或模型密钥。可在「设置 → 应用更新」关闭。后台窗口不会弹出提示，可手动检查。确认后从 GitHub 下载到系统下载目录，校验字节数和 GitHub 提供的 SHA-256。该校验不能代替发布者签名。
 

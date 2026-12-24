@@ -55,19 +55,19 @@
 
 ## 下载安装
 
-**v1.5.0 · 无需编译，也无需安装 Node.js。** 请先退出旧版，升级前在设置中备份会议。已在用源码版的用户可以继续沿用固定启动器。
+**v1.5.1 · 无需编译，也无需安装 Node.js。** 请先退出旧版，升级前在设置中备份会议。已在用源码版的用户可以继续沿用固定启动器。
 
-从旧版升级请先手动安装一次 v1.5.0。此后可在设置中检查更新，Windows 安装版可确认后自动安装重启，Mac 和便携版仍需手动替换。
+v1.5.0 用户可在「设置 → 应用更新」检查新版。Windows 默认路径安装版确认后自动安装并重启。Mac 需要手动替换应用，Windows 便携版需要解压 ZIP。v1.4.0 及更早版本请手动安装。
 
 同一电脑、同一系统账户覆盖升级，通常会沿用模型、API Key 和偏好设置。不要清理应用数据。密钥框显示「已保存」时请留空。 如有异常，请先核对服务商和地址，再到设置重试读取。[反馈升级问题](https://github.com/lizziexinyangcai-max/meeting-copilot/issues/new?title=%5B%E5%8D%87%E7%BA%A7%E5%8F%8D%E9%A6%88%5D+%E9%85%8D%E7%BD%AE%E6%B2%BF%E7%94%A8&body=%E5%85%AC%E5%BC%80%E5%8F%8D%E9%A6%88%EF%BC%8C%E8%AF%B7%E5%8B%BF%E6%8F%90%E4%BA%A4%E5%AF%86%E9%92%A5%E3%80%81%E6%9C%8D%E5%8A%A1%E5%9C%B0%E5%9D%80%E3%80%81%E4%BC%9A%E8%AE%AE%E5%86%85%E5%AE%B9%E6%88%96%E6%9C%AA%E8%84%B1%E6%95%8F%E6%88%AA%E5%9B%BE%E3%80%82%0A%E7%B3%BB%E7%BB%9F%E4%B8%8E%E7%89%88%E6%9C%AC%EF%BC%9A%0A%E6%97%A7%E7%89%88+%E2%86%92+%E6%96%B0%E7%89%88%EF%BC%9A%0A%E5%AE%89%E8%A3%85%E6%96%B9%E5%BC%8F%EF%BC%9A%0A%E6%98%AF%E5%90%A6%E5%90%8C%E4%B8%80%E7%B3%BB%E7%BB%9F%E8%B4%A6%E6%88%B7%EF%BC%9A%0A%E4%BC%9A%E8%AE%AE%E5%88%97%E8%A1%A8%E6%98%AF%E5%90%A6%E4%BB%8D%E5%9C%A8%EF%BC%9A%0A%E8%AE%BE%E7%BD%AE%E9%87%8C%E6%98%BE%E7%A4%BA%E5%B7%B2%E4%BF%9D%E5%AD%98%E3%80%81%E6%9C%AA%E9%85%8D%E7%BD%AE%E6%88%96%E6%8E%88%E6%9D%83%E5%A4%B1%E8%B4%A5%EF%BC%9A%0A%E9%87%8D%E8%AF%95%E5%90%8E%E7%9A%84%E7%BB%93%E6%9E%9C%EF%BC%9A)（公开页面，请勿提交密钥或会议资料）。
 
 | 系统 | 下载 | 如何打开 |
 | --- | --- | --- |
-| macOS 15+ · Apple 芯片 | [下载 DMG](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.5.0/Meeting-Copilot-1.5.0-macOS-arm64.dmg) | 打开磁盘镜像，拖入「应用程序」 |
-| macOS 15+ · Intel | [下载 DMG](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.5.0/Meeting-Copilot-1.5.0-macOS-x64.dmg) | 若不确定芯片，请查看苹果菜单中的「关于本机」 |
-| Windows 10 / 11 x64 预览版 | [下载安装程序](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.5.0/Meeting-Copilot-1.5.0-Windows-x64-Setup.exe) · [便携版 ZIP](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.5.0/Meeting-Copilot-1.5.0-Windows-x64.zip) | 双击 Setup.exe，或全部解压便携版后运行 Meeting Copilot.exe |
+| macOS 15+ · Apple 芯片 | [下载 DMG](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.5.1/Meeting-Copilot-1.5.1-macOS-arm64.dmg) | 打开磁盘镜像，拖入「应用程序」 |
+| macOS 15+ · Intel | [下载 DMG](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.5.1/Meeting-Copilot-1.5.1-macOS-x64.dmg) | 若不确定芯片，请查看苹果菜单中的「关于本机」 |
+| Windows 10 / 11 x64 预览版 | [下载安装程序](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.5.1/Meeting-Copilot-1.5.1-Windows-x64-Setup.exe) · [便携版 ZIP](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.5.1/Meeting-Copilot-1.5.1-Windows-x64.zip) | 双击 Setup.exe，或全部解压便携版后运行 Meeting Copilot.exe |
 
-Mac 版采用临时签名，未经 Apple 公证。Windows 版没有发布者签名。首次打开可能出现安全提示，请核对下载来源及 [SHA-256 校验清单](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.5.0/SHA256SUMS.txt)，遵循设备安全策略。Windows 实机双轨录音待验证。[安装与权限](GUIDE.md#安装与启动) · [Windows 指南](WINDOWS.md)
+Mac 版采用临时签名，未经 Apple 公证。Windows 版没有发布者签名。首次打开可能出现安全提示，请核对下载来源及 [SHA-256 校验清单](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.5.1/SHA256SUMS.txt)，遵循设备安全策略。Windows 实机双轨录音待验证。[安装与权限](GUIDE.md#安装与启动) · [Windows 指南](WINDOWS.md)
 
 ## 五分钟开场
 
