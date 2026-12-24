@@ -1,3 +1,4 @@
+import {displayOptions,recordingContextOptions} from '../shared/capture-policy'
 import type { ChunkInput, Mode, Source } from '../shared/types'
 import { go } from './base'
 import { windowsDesktop } from '../web/client'
@@ -26,11 +27,7 @@ export async function captureInput(mode:Mode, device:string, web:boolean):Promis
     if(mode!=='mic'){
       requesting='system'
       if((!web&&!windowsDesktop)||!navigator.mediaDevices?.getDisplayMedia)throw Error('此浏览器无法共享标签页音频。请使用 Chrome 或 Edge。')
-      const options:DisplayMediaStreamOptions & {systemAudio:string;selfBrowserSurface:string} = {
-        video:windowsDesktop?{width:{ideal:16},height:{ideal:16},frameRate:{ideal:1}}:true,
-        audio:windowsDesktop?{echoCancellation:false,noiseSuppression:false,autoGainControl:false}:true,
-        systemAudio:'include',selfBrowserSurface:'exclude',
-      }
+      const options=displayOptions(windowsDesktop)
       const shared=await navigator.mediaDevices.getDisplayMedia(options)
       streams.push(shared)
       // Chromium requires a video request for desktop loopback. Never connect or persist its frames.
@@ -38,6 +35,10 @@ export async function captureInput(mode:Mode, device:string, web:boolean):Promis
       const [track]=shared.getAudioTracks()
       if(windowsDesktop&&!track)throw Error('没有收到系统声音。请在 Windows 声音设置中检查默认输出设备。')
       if(!track)throw Error('这次共享没有音频。请选择播放会议的标签页，并勾选「分享音频」。')
+      if(windowsDesktop){
+        const settings=track.getSettings() as MediaTrackSettings & {suppressLocalAudioPlayback?:boolean}
+        if(settings.suppressLocalAudioPlayback===true)throw Error('系统采集会静音本机播放，已释放音源。请检查 Windows 声音设置。')
+      }
       tracks.system=track
     }
     if(mode!=='system'){
@@ -97,7 +98,7 @@ export class MicCapture {
     try {
       const sources=Object.keys(input.tracks)
       if(!sources.length)throw Error('没有可用的音轨。')
-      context=new AudioContext({sampleRate:16000})
+      context=new AudioContext(recordingContextOptions(windowsDesktop))
       if(context.sampleRate!==16000)throw Error('此设备无法创建 16 kHz 录音流。')
       await context.audioWorklet.addModule(new URL('./recorder.js',document.baseURI).href)
       const recorder=new AudioWorkletNode(context,'pcm-recorder',{numberOfInputs:2,numberOfOutputs:1,processorOptions:{sources,streaming}})

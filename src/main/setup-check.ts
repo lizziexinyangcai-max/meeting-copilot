@@ -1,3 +1,4 @@
+import {recordingContextOptions} from '../shared/capture-policy.ts'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { WebContentsView, type BrowserWindow } from 'electron'
@@ -222,6 +223,15 @@ export async function checkWorklet(window:BrowserWindow){
     const id=(await invoke('meeting:list')).find(row=>row.privateMode).id
     const state=await invoke('capture:prepare',id,'both',false,'',true)
     if(!state.streaming||state.phase!=='starting')throw Error('未启用本机音频处理')
+    // Exercise the real silent clock, with no microphone, output device or recording.
+    const clock=new AudioContext(${JSON.stringify(recordingContextOptions(true))})
+    try{
+      if(clock.sinkId?.type!=='none')throw Error('录音处理仍绑定播放设备')
+      await clock.resume()
+      const start=clock.currentTime
+      await new Promise(resolve=>setTimeout(resolve,250))
+      if(clock.currentTime<=start)throw Error('无声录音时钟没有运行')
+    }finally{await clock.close()}
     const ctx=new OfflineAudioContext(1,32000,16000)
     await ctx.audioWorklet.addModule(new URL('./recorder.js',document.baseURI).href)
     const node=new AudioWorkletNode(ctx,'pcm-recorder',{numberOfInputs:2,numberOfOutputs:1,

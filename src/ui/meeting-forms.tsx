@@ -170,6 +170,12 @@ export function CaptureForm({meetingId,settings,sensitive,onClose,onStart,prefer
         <p className="muted capture-tip">外放时减少麦克风重复收录的远端声音，保留你同时说的话。</p></div>)}
     {mode!=='system'&&<label className="field">麦克风设备<select disabled={pending} value={device} onChange={e=>setDevice(e.target.value)}>
       <option value="">系统默认设备</option>{(browserEdition||windowsDesktop||mode==='mic'?browser:native).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
+    {windowsDesktop&&mode!=='mic'&&<details className="muted capture-tip">
+      <summary>录音时听不到会议声音？</summary>
+      <p>请先确认会议软件的扬声器与 Windows 默认输出一致。录音时打开音量混合器，检查会议软件是否静音或音量变小。</p>
+      <p>若一开始录音就变小或静音，按 Win + R，输入 mmsys.cpl，在「通信」中选择「不执行任何操作」，应用后再试。</p>
+      <button type="button" disabled={pending} className="text-button" onClick={()=>void go('app:privacy','system').catch(()=>setError('请手动打开 Windows 设置 → 系统 → 声音。'))}>打开 Windows 声音设置 ↗</button>
+    </details>}
     {preview&&live&&canTranscribe&&!sensitive&&<details className="muted">
       <summary>自动热词 · {preview.packs.join('、')||'暂无明确行业'} · 预计追加 {preview.extra.length} 个</summary>
       <p className="term-preview">{preview.extra.join('　')||'暂无可追加的内置词。'} 转写期间会根据定稿重新匹配。</p>

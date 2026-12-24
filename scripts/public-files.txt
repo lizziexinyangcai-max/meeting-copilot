@@ -112,6 +112,7 @@ src/preload/preload.ts
 src/shared/aa-index.ts
 src/shared/aw-index.ts
 src/shared/aw-snapshot.ts
+src/shared/capture-policy.ts
 src/shared/diligence.ts
 src/shared/hotwords.ts
 src/shared/meeting-cost.ts

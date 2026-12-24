@@ -56,14 +56,32 @@ jobs:
           npm run installer:win
           if ($LASTEXITCODE -ne 0) { throw "Windows packaging failed" }
           $setup = (Get-Item outputs/*-Setup.exe).FullName
-          $install = Start-Process -FilePath $setup -ArgumentList '/S' -PassThru -Wait
+          # Exercise a real upgrade from the first release with an in-app updater.
+          $old = Join-Path $env:RUNNER_TEMP 'previous-setup.exe'
+          Invoke-WebRequest -Uri 'https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.5.0/Meeting-Copilot-1.5.0-Windows-x64-Setup.exe' -OutFile $old -MaximumRetryCount 2
+          if ((Get-FileHash $old -Algorithm SHA256).Hash -ne '54040de75a12bf7aed0fd1f7fa95c4e5431efc8b5d4ed543699c84f190f7117a') { throw "Previous installer checksum mismatch" }
+          $install = Start-Process -FilePath $old -ArgumentList '/S' -PassThru -Wait
           if ($install.ExitCode -ne 0) { throw "Installation failed" }
           $dir = Join-Path $env:LOCALAPPDATA 'Programs/Meeting Copilot'
           $env:MC_TEST_EXECUTABLE = Join-Path $dir 'Meeting Copilot.exe'
           node scripts/test-setup.mjs --public-only --worklet
           if ($LASTEXITCODE -ne 0) { throw "Startup failed" }
-          $upgrade = Start-Process -FilePath $setup -ArgumentList '/S /MCUPDATE /NOLAUNCH' -PassThru -Wait
-          if ($upgrade.ExitCode -ne 0) { throw "Upgrade failed" }
+          $manifest = Join-Path $dir 'resources/app/package.json'
+          if ((Get-Content -Raw $manifest | ConvertFrom-Json).version -ne '1.5.0') { throw "Wrong previous version" }
+          $expected = (Get-Content -Raw package.json | ConvertFrom-Json).version
+          $upgrade = Start-Process -FilePath $setup -ArgumentList '/S /MCUPDATE' -PassThru
+          if (!$upgrade.WaitForExit(120000) -or $upgrade.ExitCode -ne 0) { throw "Upgrade failed" }
+          if ((Get-Content -Raw $manifest | ConvertFrom-Json).version -ne $expected) { throw "Upgrade did not replace the application" }
+          $window = $null
+          for ($i=0; $i -lt 60; $i++) {
+            Start-Sleep -Milliseconds 500
+            $window = Get-Process -Name 'Meeting Copilot' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $env:MC_TEST_EXECUTABLE -and $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+            if ($window) { break }
+          }
+          if (!$window) { throw "Upgrade did not restart the desktop app" }
+          Start-Sleep -Seconds 3
+          if (!$window.CloseMainWindow() -or !$window.WaitForExit(30000)) { throw "Restarted window did not close" }
+          Write-Host "Verified 1.5.0 -> $expected and automatic relaunch"
           node scripts/test-setup.mjs --public-only --worklet
           if ($LASTEXITCODE -ne 0) { throw "Upgrade startup failed" }
           Set-Content (Join-Path $dir 'preserve.txt') 'test'

@@ -131,3 +131,14 @@ test('重新解析失败材料，保留备注和排除选项，刷新检索授�
   await kb.import(id,'访谈.pdf',samplePdf(1))
   assert.equal(kb.list(id).length,1)
 })
+
+test('Windows 保留本地播放，录音处理不连接扬声器，网页及 Mac 行为不变',async()=>{
+  const {displayOptions,recordingContextOptions}=await import('../src/shared/capture-policy.ts')
+  const audio=displayOptions(true).audio
+  assert(typeof audio==='object')
+  assert.equal(audio.suppressLocalAudioPlayback,false)
+  assert.equal(displayOptions(true).systemAudio,'include')
+  assert.deepEqual(recordingContextOptions(true),{sampleRate:16000,sinkId:{type:'none'}})
+  assert.deepEqual(recordingContextOptions(false),{sampleRate:16000})
+  assert.equal(displayOptions(false).audio,true)
+})
