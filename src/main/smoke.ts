@@ -22,6 +22,28 @@ export async function smokeCheck(window: BrowserWindow, dir: string, store: Stor
     return {title:document.title, count:meetings.length}
   })()`)
   await writeFile(join(dir,'library.png'),(await web.capturePage()).toPNG())
+  if(process.argv.includes('--smoke-offline-import')){
+    if(!fixture||initial.count)throw Error('需要空白测试库和测试语音。')
+    const prior=store.create({title:'已有会议',type:'其他',company:'',industry:'',startedAt:new Date().toISOString(),
+      location:'',interviewee:'',participants:'',tags:'',background:'',project:'',templateId:'pitch',privateMode:false})
+    web.send('meeting-copilot:event',{kind:'changed'})
+    await run(`(async()=>{
+      for(let i=0;i<60&&!document.querySelector('.library-tools');i++)await new Promise(r=>setTimeout(r,50))
+      const button=[...document.querySelectorAll('.library-tools button')].find(b=>b.textContent==='导入录音')
+      if(!button)throw Error('缺少首页导入录音入口。')
+      button.click()
+      for(let i=0;i<100;i++){
+        if(document.querySelector('dialog[open]')?.textContent.includes('转写已导入的录音'))return
+        await new Promise(resolve=>setTimeout(resolve,100))
+      }
+      throw Error('首页导入后未出现补转入口。')
+    })()`)
+    const imported=store.detail(store.list().find(m=>m.id!==prior.meeting.id)!.id)
+    if(!imported.sources.includes('import')||imported.segments.length||store.scopes(imported.meeting.id).length)
+      throw Error('单独导入未保存或未授权即转写。')
+    await writeFile(join(dir,'import.png'),(await web.capturePage()).toPNG())
+    return {offlineImport:true,durationMs:imported.meeting.durationMs}
+  }
   const id=await run(`(async()=>{
     if(!(await copilot.invoke('meeting:list')).length){
       document.querySelector('.new-side').click()
@@ -173,16 +195,14 @@ export async function smokeCheck(window: BrowserWindow, dir: string, store: Stor
     if(!document.querySelector('.sidebar'))throw Error('侧栏未展开。')
     const tab=text=>[...document.querySelectorAll('[role=tab]')].find(el=>el.textContent.trim().startsWith(text))
     if(document.querySelector('.timeline-strip')||tab('时间线'))throw Error('时间轴仍显示。')
-    if(!tab('会议笔记')||tab('核心摘要')||tab('待核实事项'))throw Error('Notes 入口或合并状态不正确。')
-    const notesResize=document.querySelector('[aria-label="调整摘要与笔记高度"]')
+    if(!tab('会议笔记')||!tab('核心摘要')||!tab('待核实事项')||document.querySelector('.live-summary'))throw Error('笔记没有独占工作区。')
     const rightResize=document.querySelector('[aria-label="调整笔记与会议助手宽度"]')
-    if(!notesResize||!rightResize)throw Error('没有可调整的 Notes 分隔。')
-    const before=notesResize.getAttribute('aria-valuenow'), width=rightResize.getAttribute('aria-valuenow')
-    notesResize.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}))
+    const width=rightResize.getAttribute('aria-valuenow')
     rightResize.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true}))
+    tab('核心摘要').click()
     await new Promise(r=>setTimeout(r,100))
-    if(notesResize.getAttribute('aria-valuenow')===before||rightResize.getAttribute('aria-valuenow')===width)throw Error('分隔调整未生效。')
-    if(!document.querySelector('.live-summary')||!tab('尽调问题'))throw Error('缺少摘要或尽调问题入口。')
+    if(rightResize.getAttribute('aria-valuenow')===width)throw Error('笔记宽度调整未生效。')
+    if(!document.querySelector('.live-summary')||document.querySelector('.notepad').offsetHeight||!tab('尽调问题'))throw Error('摘要面板未单独显示。')
     tab('尽调问题').click()
     await new Promise(r=>setTimeout(r,100))
     if(!document.querySelector('.diligence-pane'))throw Error('尽调问题面板未打开。')
@@ -293,7 +313,9 @@ export async function smokeCheck(window: BrowserWindow, dir: string, store: Stor
       translation ??= {tested:false,reason:'等待实际 DeepSeek 译文超时。'}
       await run(`(async()=>{
         await new Promise(r=>setTimeout(r,350))
-        if(${live.tested}&&!document.querySelector('.summary-version .insight-time'))throw Error('已保存摘要未显示可回听的发言。')
+        document.querySelectorAll('.work-area [role=tab]')[1].click()
+        await new Promise(r=>setTimeout(r,150))
+        if(${live.tested}&&!document.querySelector('.summary-version .summary-name'))throw Error('已保存摘要未显示可回听的发言。')
         if(${translation.tested}&&!document.querySelector('.segment-translation'))throw Error('逐字稿未显示已保存的译文。')
       })()`)
       const prompt='首个二级标题必须是「技术证据与商业假设」。请按该标题整理有效会议事实。保留 1200 万元的签约口径。'

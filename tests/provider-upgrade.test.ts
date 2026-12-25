@@ -424,3 +424,52 @@ test('会前主题与本场材料自动选词，定稿只在新连接加入内�
   store.update(id,{privateMode:true})
   assert.deepEqual(store.asrTerms(id),[])
 })
+
+test('本机导入按内容去重，改名不重复追加，同名不同内容仍可导入',{skip:!['darwin','win32'].includes(process.platform)},async t=>{
+  const {importAudio}=await import('../src/main/files.ts')
+  const {writeFile,readdir}=await import('node:fs/promises')
+  const root=await mkdtemp(join(tmpdir(),'mc-import-repeat-'))
+  const store=new Store(':memory:')
+  t.after(async()=>{store.db.close();await rm(root,{recursive:true,force:true})})
+  const id=store.create(meeting).meeting.id
+  const path=join(root,'访谈.wav')
+  const copy=join(root,'改名.wav')
+  await writeFile(path,fileSample)
+  await writeFile(copy,fileSample)
+  assert.equal(await importAudio(store,root,root,id,path),true)
+  assert.equal(await importAudio(store,root,root,id,copy),'duplicate')
+  assert.equal(store.audio(id,'import').length,1)
+  const changed=Buffer.from(fileSample)
+  changed[120]^=128
+  await writeFile(path,changed)
+  assert.equal(await importAudio(store,root,root,id,path),true)
+  assert.equal(store.audio(id,'import').length,2)
+  assert.equal((await readdir(join(root,id,'originals'))).length,2)
+})
+
+test('旧版重复导入的两份完整相同录音只处理一次，断点重试不会再次提交',async t=>{
+  const {mkdir,writeFile}=await import('node:fs/promises')
+  const root=await mkdtemp(join(tmpdir(),'mc-import-old-'))
+  const store=new Store(':memory:')
+  t.after(async()=>{store.db.close();await rm(root,{recursive:true,force:true})})
+  const id=store.create(meeting).meeting.id
+  await mkdir(join(root,id,'originals'),{recursive:true})
+  for(const startFrame of [0,16000]){
+    const part={meetingId:id,source:'import' as const,startFrame,frames:16000}
+    await writeFile(join(root,id,'originals',startFrame+'.wav'),fileSample)
+    await commitChunk(root,part,fileSample.subarray(44))
+    store.addAudio(part)
+  }
+  let calls=0
+  const jobs=new AsrJobs(store,root,async()=>({async transcribeFile(wav){
+    calls++;assert.equal(wav.length,fileSample.length)
+    return [{text:'回归测试'}]
+  }}),()=>{})
+  await jobs.start(id,false,false,0,'import')
+  store.setScopeStatus(id,'import:16000:32000','pending')
+  await jobs.start(id,false,false,0,'import')
+  assert.equal(calls,1)
+  assert.equal(store.audio(id).length,2)
+  assert.equal(store.segments(id).length,1)
+  assert.match(store.detail(id).warning,/两份相同/)
+})

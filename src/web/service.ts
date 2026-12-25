@@ -462,8 +462,7 @@ export async function webService(userData:string,store:Store,desktop:string,publ
       try{
         const output=join(dir,basename(filename).replace(/[\u0000-\u001f]/g,'-').slice(-160))
         await upload(output)
-        await importAudio(store,root,audio,id,output)
-        return true
+        return await importAudio(store,root,audio,id,output)
       }finally{await remove(dir);filesBusy=false;changed(id)}
     },
     restorePath(ticket:string,clientId:string,name:string) {

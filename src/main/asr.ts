@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { AppEvent, Segment, Source } from '../shared/types.ts'
-import { audioSources, chunksWav, msOf, RATE } from './audio.ts'
+import { audioSources, distinctImports, chunksWav, msOf, RATE } from './audio.ts'
 import type { AudioChunk, Store } from './database.ts'
 import type { AsrProvider, Recognition } from './providers.ts'
 import { LiveTranscription } from './live-asr.ts'
@@ -122,17 +122,30 @@ export class AsrJobs {
     let error = ''
     try {
       const provider = override ?? await this.createProvider()
+      let imported:AudioChunk[]|undefined
+      if(onlySource==='import'&&state.draining){
+        const parts=this.store.audio(id,'import')
+        this.emit({kind:'activity',meetingId:id,operation:'asr-progress',message:'正在检查已导入的录音…'})
+        const unique=await distinctImports(this.root,parts,signal)
+        const cutoff=unique.at(-1)
+        if(cutoff&&unique.length<parts.length&&!this.store.scopes(id).some(job=>
+          job.scope.startsWith('import:')&&Number(job.scope.split(':')[2])>cutoff.startFrame+cutoff.frames)){
+          imported=unique
+          this.store.warning(id,'发现两份相同的导入录音，只转写第一份，原始文件均已保留。')
+        }
+      }
       do {
         state.dirty = false
         if (signal.aborted || this.store.get(id).privateMode) break
         const queues = (onlySource?[onlySource]:audioSources).map(source=>({source,work:planBatches(
-          this.store.audio(id,source),this.store.scopes(id),source,RATE*(provider.batchSeconds??4),state.draining,fromFrame)}))
+          imported??this.store.audio(id,source),this.store.scopes(id),source,RATE*(provider.batchSeconds??4),state.draining,fromFrame)}))
         const framesTotal=queues.reduce((total,queue)=>total+queue.work.reduce((sum,batch)=>sum+batch.end-batch.first,0),0)
-        let framesDone=0
+        let framesDone=0,completed=0
+        const batches=queues.reduce((n,q)=>n+q.work.length,0)
         const progress=()=>{
           if(!state.draining||!framesTotal)return
           const percent=Math.min(100,Math.floor(framesDone/framesTotal*100))
-          this.emit({kind:'activity',meetingId:id,operation:'asr-progress',message:'正在转写 · 已处理 '+percent+'%'})
+          this.emit({kind:'activity',meetingId:id,operation:'asr-progress',message:'正在转写 · 已处理 '+percent+'% · '+completed+'/'+batches+' 段'})
         }
         progress()
         await Promise.all(queues.map(async ({source,work})=>{
@@ -145,7 +158,7 @@ export class AsrJobs {
               const span={source,startMs:msOf(first),endMs:msOf(end)}
               if (!hasSignal(pcm)) {
                 this.store.upsertSegments(id,scope,[],span)
-                framesDone+=stop-begin
+                framesDone+=stop-begin;completed++
                 progress()
                 continue
               }
@@ -159,7 +172,7 @@ export class AsrJobs {
               const parts=timedSegments(recognized,scope,source,first,end)
               if(this.changedSpeakers)for(const part of parts)part.speaker={id:part.speaker?.id??'',groupStartMs:span.startMs,local:'pending'}
               this.store.upsertSegments(id,scope,parts,span)
-              framesDone+=stop-begin
+              framesDone+=stop-begin;completed++
               progress()
               this.emit({kind:'changed',meetingId:id})
               this.changedSpeakers?.(id)

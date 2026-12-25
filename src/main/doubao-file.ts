@@ -20,7 +20,7 @@ class FileRequestError extends Error {
 
 function serviceError(status:number,code:string|null,resource:string) {
   const hint=status===401||status===403||code==='45000010'
-    ?'请核对豆包 API Key 及录音文件识别权限（'+resource+'）。'
+    ?'豆包拒绝了本次请求。录音已保留，无需重复导入。请在设置里测试文件密钥，确认它有权使用所选服务（'+resource+'）。'
     :status===429?'豆包限流或额度不足，请稍后重试。'
     :status===413?'音频超过服务大小限制。'
     :code==='45000002'?'豆包未收到有效音频。':'豆包文件识别未成功。'

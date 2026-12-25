@@ -56,10 +56,10 @@ jobs:
           npm run installer:win
           if ($LASTEXITCODE -ne 0) { throw "Windows packaging failed" }
           $setup = (Get-Item outputs/*-Setup.exe).FullName
-          # Exercise a real upgrade from the first release with an in-app updater.
+          # Exercise a real upgrade from the previous stable release.
           $old = Join-Path $env:RUNNER_TEMP 'previous-setup.exe'
-          Invoke-WebRequest -Uri 'https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.5.0/Meeting-Copilot-1.5.0-Windows-x64-Setup.exe' -OutFile $old -MaximumRetryCount 2
-          if ((Get-FileHash $old -Algorithm SHA256).Hash -ne '54040de75a12bf7aed0fd1f7fa95c4e5431efc8b5d4ed543699c84f190f7117a') { throw "Previous installer checksum mismatch" }
+          Invoke-WebRequest -Uri 'https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.5.1/Meeting-Copilot-1.5.1-Windows-x64-Setup.exe' -OutFile $old -MaximumRetryCount 2
+          if ((Get-FileHash $old -Algorithm SHA256).Hash -ne '2e7ecfae0d5946254361e3464faae62fa26aec2fa07ee015efd73fb1311a1c4a') { throw "Previous installer checksum mismatch" }
           $install = Start-Process -FilePath $old -ArgumentList '/S' -PassThru -Wait
           if ($install.ExitCode -ne 0) { throw "Installation failed" }
           $dir = Join-Path $env:LOCALAPPDATA 'Programs/Meeting Copilot'
@@ -67,7 +67,7 @@ jobs:
           node scripts/test-setup.mjs --public-only --worklet
           if ($LASTEXITCODE -ne 0) { throw "Startup failed" }
           $manifest = Join-Path $dir 'resources/app/package.json'
-          if ((Get-Content -Raw $manifest | ConvertFrom-Json).version -ne '1.5.0') { throw "Wrong previous version" }
+          if ((Get-Content -Raw $manifest | ConvertFrom-Json).version -ne '1.5.1') { throw "Wrong previous version" }
           $expected = (Get-Content -Raw package.json | ConvertFrom-Json).version
           $upgrade = Start-Process -FilePath $setup -ArgumentList '/S /MCUPDATE' -PassThru
           if (!$upgrade.WaitForExit(120000) -or $upgrade.ExitCode -ne 0) { throw "Upgrade failed" }
@@ -81,9 +81,11 @@ jobs:
           if (!$window) { throw "Upgrade did not restart the desktop app" }
           Start-Sleep -Seconds 3
           if (!$window.CloseMainWindow() -or !$window.WaitForExit(30000)) { throw "Restarted window did not close" }
-          Write-Host "Verified 1.5.0 -> $expected and automatic relaunch"
+          Write-Host "Verified 1.5.1 -> $expected and automatic relaunch"
           node scripts/test-setup.mjs --public-only --worklet
           if ($LASTEXITCODE -ne 0) { throw "Upgrade startup failed" }
+          node scripts/test-transcript.mjs --import
+          if ($LASTEXITCODE -ne 0) { throw "Installed meeting workspace or import failed" }
           Set-Content (Join-Path $dir 'preserve.txt') 'test'
           $uninstall = Start-Process -FilePath (Join-Path $dir 'Uninstall.exe') -ArgumentList '/S' -PassThru -Wait
           if ($uninstall.ExitCode -ne 0 -or (Test-Path $env:MC_TEST_EXECUTABLE) -or !(Test-Path (Join-Path $dir 'preserve.txt'))) { throw "Uninstall check failed" }

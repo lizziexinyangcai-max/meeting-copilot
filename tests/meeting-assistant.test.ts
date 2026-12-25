@@ -148,7 +148,68 @@ test('更新只接受正式版固定路径和匹配的文件大小、SHA-256，�
     assert(!contacted)
   }
   for(const invalid of ['bad',body+'!',body.toUpperCase()]){
-    await assert.rejects(downloadUpdate(release,root,()=>{},async()=>new Response(invalid)),/校验|大小/)
+    await assert.rejects(downloadUpdate(release,root,()=>{},async()=>new Response(invalid),{retryMs:1}),/校验|大小/)
   }
   await assert.rejects(downloadUpdate(release,root,()=>{},async()=>Response.redirect('https://invalid.test')),/地址异常/)
+})
+
+test('下载按字节续传，支持跨次重试、并行组装、超时恢复、暂停与安全回退',async t=>{
+  const {downloadUpdate}=await import('../src/main/updates.ts')
+  const {createHash}=await import('node:crypto')
+  const {readFile}=await import('node:fs/promises')
+  const root=await mkdtemp(join(tmpdir(),'mc-resume-'))
+  t.after(()=>rm(root,{recursive:true,force:true}))
+  const body='0123456789abc'
+  const release={asset:'Meeting-Copilot-1.5.1-Windows-x64.zip',portable:true,current:'1.5.0',latest:'1.5.1',
+    size:body.length,available:true,digest:'sha256:'+createHash('sha256').update(body).digest('hex')}
+  const requests:string[]=[]
+  const range=(opts?:RequestInit)=>new Headers(opts?.headers).get('range')??''
+  const partial=(header:string)=>{
+    const [,lo,hi]=/^bytes=(\d+)-(\d+)$/.exec(header)!
+    return new Response(body.slice(+lo,+hi+1),{status:206,headers:{'Content-Range':'bytes '+lo+'-'+hi+'/'+body.length}})
+  }
+  const get=async(request:typeof fetch,parallel=false,signal?:AbortSignal)=>{
+    const file=await downloadUpdate(release,root,()=>{},request,{retryMs:1,parallelThreshold:parallel?3:100,idleMs:200,signal})
+    assert.equal(await readFile(file,'utf8'),body)
+  }
+  await get(async(_,opts)=>{
+    const header=range(opts)
+    requests.push(header)
+    return partial(header)
+  },true)
+  assert.deepEqual(requests.sort(),['bytes=0-3','bytes=4-7','bytes=8-12'])
+  await assert.rejects(get(async(_,opts)=>range(opts)?new Response(null,{status:503}):new Response(body.slice(0,5))),/进度已保留/)
+  await assert.rejects(get(async()=>new Response(body.slice(5),{status:206,headers:{'Content-Range':'bytes 0-7/13'}})),/范围异常/)
+  let resumed=''
+  await get(async(_,opts)=>{resumed=range(opts);return partial(resumed)})
+  assert.equal(resumed,'bytes=5-12')
+  let retries=0
+  await get(async(_,opts)=>{
+    if(!retries++)return new Promise<Response>((_,reject)=>opts?.signal?.addEventListener('abort',()=>reject(Error('idle'))))
+    return new Response(body)
+  })
+  assert.equal(retries,2)
+  let ignored=false
+  await get(async(_,opts)=>{if(range(opts))ignored=true;return new Response(body)},true)
+  assert(ignored)
+  const controller=new AbortController()
+  await assert.rejects(get(async(_,opts)=>{
+    if(!range(opts))return new Response(body.slice(0,3))
+    controller.abort()
+    return new Response(null,{status:503})
+  },false,controller.signal),{name:'AbortError'})
+  let restarted=''
+  await get(async(_,opts)=>{restarted=range(opts);return new Response(body)})
+  assert.equal(restarted,'bytes=3-12')
+})
+
+test('图片笔记按光标顺序还原，传给模型的笔记文本不含本地图片引用',async()=>{
+  const {noteImage,noteSections,plainNotes}=await import('../src/shared/transcript.ts')
+  const a='840ad147-b9b0-4fe0-bf80-d7807f6d928e',b='2e47ee76-668e-43d0-94b9-1b17ce7a7e26'
+  const text='标题'+noteImage(a)+noteImage(b)+'\n结论'
+  const parts=noteSections(text)
+  assert.deepEqual(parts.map(p=>[p.text,p.image]),[['标题',a],['',b],['\n结论',undefined]])
+  for(const part of parts)assert.equal(text.slice(part.start,part.start+part.text.length),part.text)
+  assert.doesNotMatch(plainNotes(text),/mc-note|840ad147|2e47ee76/)
+  assert.equal(noteSections('![笔记图片](mc-note:../secret)').length,1)
 })

@@ -5,7 +5,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { AppEvent, MeetingFields, Segment } from '../src/shared/types.ts'
-import { speakerLabels } from '../src/shared/speakers.ts'
+import { speakerLabels, summaryParagraphs } from '../src/shared/speakers.ts'
 import { Store, emptyInsights } from '../src/main/database.ts'
 import { mergeInsights, partialInsights, InsightSessions } from '../src/main/insights.ts'
 import { TranslationSessions } from '../src/main/translation.ts'
@@ -137,7 +137,10 @@ test('录音只保存已满两分钟的窗口，停止后追加尾段，每条�
     const {summaryWindow}=JSON.parse(messages[1].content)
     if(summaryWindow)windows.push(summaryWindow.startMs)
     const statements=summaryWindow?.transcript.map((part:{id:string;text:string})=>({text:part.text,refs:[part.id]}))??[]
-    if(summaryWindow?.startMs===0)statements.unshift({text:'混写的句子',refs:['seg1','seg2']})
+    if(summaryWindow?.startMs===0){
+      statements.unshift({text:'混写的句子',refs:['seg1','seg2']})
+      statements.push({text:'发言人1表示，'+first.raw,refs:['seg1']},{text:'以上内容仅供参考。',refs:['seg2']})
+    }
     return JSON.stringify({statements,topics:[],questions:[]})
   }}
   const worker=new InsightSessions(store,()=>{},1)
@@ -192,4 +195,29 @@ test('实时翻译只提交待译片段，校正后废弃旧译文且不覆盖�
   worker.disable(id)
   store.update(id,{privateMode:true})
   assert.throws(()=>worker.enable(id,model),/敏感会议/)
+})
+
+test('摘要只去除重复标签和模板话，保留发言人的限定、数字和未回应事项',async()=>{
+  const {summaryText}=await import('../src/shared/transcript.ts')
+  const clean=(raw:string)=>summaryText(raw,'发言人 3')
+  assert.equal(clean('根据逐字稿，发言人3称公司预计新增订单 1200 万，未回应实际回款。以上内容仅供参考。'),'公司预计新增订单 1200 万，未回应实际回款。')
+  assert.equal(clean('作为一个AI助手，我无法核实。发言人 3：计划下月交付。'),'计划下月交付。')
+  assert.equal(clean('发言人 30 称尚未验证。'),'发言人 30 称尚未验证。')
+  assert.equal(clean('作为AI公司，目前无法判断交付时间。'),'作为AI公司，目前无法判断交付时间。')
+  assert.equal(clean('尚未披露收入。'),'尚未披露收入。')
+})
+
+
+test('摘要按更正后的发言人连续合段，保留独立回听依据，换人、未知与混合发言断开',()=>{
+  const labels=new Map([['a','甲'],['b','甲'],['c','乙'],['d','甲']])
+  const line=(text:string,...ids:string[])=>({speaker:'发言人 3',text,
+    evidence:ids.map(segmentId=>({segmentId,startMs:0,source:'mic' as const}))})
+  const input=[line('发言人3表示，订单增长','a'),line('回款未披露。','a','b'),line('原因？','c'),line('待确认。','d')]
+  const rows=summaryParagraphs(input,labels)
+  assert.deepEqual(rows.map(row=>[row.speaker,row.text]),[['甲','订单增长。回款未披露。'],['乙','原因？'],['甲','待确认。']])
+  assert.deepEqual(rows[0].evidence.map(ref=>ref.segmentId),['a','b'])
+  assert.equal(input[0].evidence.length,1)
+  assert.equal(summaryParagraphs([line('未识别','x'),line('未识别','y'),line('混合','a','c'),line('混合','b','c')],labels).length,4)
+  labels.set('c','甲')
+  assert.equal(summaryParagraphs(input,labels).length,1)
 })

@@ -1,3 +1,4 @@
+import { plainNotes } from '../shared/transcript.ts'
 import type { CitationMap, DocMode, MeetingDetail, Segment } from '../shared/types.ts'
 import { investmentRules, modes } from './templates.ts'
 import type { LlmProvider } from './providers.ts'
@@ -35,7 +36,7 @@ const formatSegment = (segment: Segment) =>
 
 function context(detail: MeetingDetail) {
   const m = detail.meeting
-  return `标题：${m.title}\n公司：${m.company}\n时间：${m.startedAt}\n类型：${m.type}\n地点：${m.location}\n访谈对象：${m.interviewee}\n参会人：${m.participants}\n会议背景：${m.background}\n人工笔记：\n${detail.notes}`
+  return `标题：${m.title}\n公司：${m.company}\n时间：${m.startedAt}\n类型：${m.type}\n地点：${m.location}\n访谈对象：${m.interviewee}\n参会人：${m.participants}\n会议背景：${m.background}\n人工笔记：\n${plainNotes(detail.notes)}`
 }
 
 export async function generate(

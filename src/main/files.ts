@@ -1,12 +1,54 @@
 import { windowsTranscode } from './windows-media.ts'
 import { open, copyFile, mkdir, rename, rm, writeFile, lstat, readdir, readFile } from 'node:fs/promises'
 import { join, basename, relative, isAbsolute, sep } from 'node:path'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
+import { createReadStream } from 'node:fs'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { DatabaseSync } from 'node:sqlite'
 import { currentSchema, type Store } from './database.ts'
-import { CHUNK_FRAMES, commitChunk, diskCheck, msOf, RATE, totalFrames, wavData } from './audio.ts'
+import { chunkPath, CHUNK_FRAMES, commitChunk, diskCheck, msOf, RATE, totalFrames, wavData } from './audio.ts'
+
+async function fileDigest(path:string){
+  const hash=createHash('sha256')
+  for await(const chunk of createReadStream(path))hash.update(chunk)
+  return hash.digest('hex')
+}
+
+// A copied original alone is not proof of a successful import. Confirm that
+// every decoded chunk is present too, including the last partial chunk.
+async function alreadyImported(store:Store,root:string,id:string,source:string,folder:string,
+  file:Awaited<ReturnType<typeof open>>,wav:{bytes:number;offset:number}){
+  const parts=store.audio(id,'import')
+  const length=Math.ceil(wav.bytes/(2*CHUNK_FRAMES))
+  if(parts.length<length)return false
+  const size=(await lstat(source)).size
+  let hash:string|undefined,matched=false
+  for(const entry of await readdir(folder,{withFileTypes:true}).catch(()=>[])){
+    if(!entry.isFile())continue
+    const original=join(folder,entry.name)
+    if((await lstat(original)).size!==size)continue
+    hash??=await fileDigest(source)
+    if(await fileDigest(original)===hash){matched=true;break}
+  }
+  if(!matched)return false
+  const buffer=Buffer.alloc(CHUNK_FRAMES*2)
+  candidate:for(let i=0;i+length<=parts.length;i++){
+    const before=parts[i-1]
+    if(before&&before.frames===CHUNK_FRAMES&&before.startFrame+before.frames===parts[i].startFrame&&i+length!==parts.length)continue
+    for(let n=0;n<length;n++){
+      const chunk=parts[i+n],offset=n*CHUNK_FRAMES*2
+      const size=Math.min(buffer.length,wav.bytes-offset)
+      if(chunk.frames*2!==size||chunk.startFrame!==parts[i].startFrame+n*CHUNK_FRAMES)continue candidate
+      const saved=await readFile(chunkPath(root,chunk)).catch(()=>null)
+      if(!saved||saved.length!==size+44)continue candidate
+      const {bytesRead}=await file.read(buffer,0,size,wav.offset+offset)
+      if(bytesRead!==size||!saved.subarray(44).equals(buffer.subarray(0,size)))continue candidate
+    }
+    return true
+  }
+  return false
+}
 
 export async function importAudio(store: Store, dataRoot: string, audioRoot: string, id: string, sourcePath: string) {
   const meeting = store.get(id)
@@ -32,6 +74,7 @@ export async function importAudio(store: Store, dataRoot: string, audioRoot: str
     file ??= await open(temp,'r')
     const wav = wavData(file.fd)
     if ((await file.stat()).size < wav.offset+wav.bytes) throw Error('导入音频不完整。')
+    if(await alreadyImported(store,audioRoot,id,sourcePath,folder,file,wav))return 'duplicate' as const
     await mkdir(folder,{recursive:true,mode:0o700})
     await copyFile(sourcePath,saved)
     await (async () => {
@@ -49,6 +92,7 @@ export async function importAudio(store: Store, dataRoot: string, audioRoot: str
     })()
     store.warning(id,'')
     store.update(id,{durationMs:msOf(base+frames),status:'review'})
+    return true as const
   } catch (error) {
     if (frames) {
       store.update(id,{durationMs:msOf(base+frames),status:'review'})

@@ -11,11 +11,12 @@ import type { DictionaryEntry, Meeting, SearchResult, Settings, Template } from 
 import { clock, Empty, errorText, go, localDate, Modal, statusName, type Notify } from './base'
 
 export type LibraryPage='all'|'starred'|'archive'|'projects'|'dictionary'|'templates'|'settings'|'knowledge'|'setup'
-export function Library({page,meetings,query,results,onOpen,onNew,onSetup}:{
-  onSetup:()=>void;
+export function Library({page,meetings,query,results,onOpen,onNew,onSetup,onImport}:{
+  onSetup:()=>void;onImport:()=>Promise<void>
   page:LibraryPage;meetings:Meeting[];query:string;results:SearchResult[];onOpen:(id:string,time?:number,source?:SearchResult['source'])=>void;onNew:()=>void
 }) {
   const [project,setProject]=useState('')
+  const [importing,setImporting]=useState(false)
   useEffect(()=>setProject(''),[page])
   const items=meetings.filter(m=>page==='archive'?m.archived:page==='starred'?m.starred&&!m.archived:page==='projects'?m.project===project&&!m.archived:!m.archived)
   const projects=[...new Set(meetings.filter(item=>!item.archived&&item.project).map(item=>item.project))]
@@ -25,6 +26,9 @@ export function Library({page,meetings,query,results,onOpen,onNew,onSetup}:{
       <div><h1>{heading}</h1><p>{query?'“'+query+'”':page==='projects'?'按关联项目查看会议记录。':'在本机创建、查找和回顾会议。'}</p></div>
       <div className="inline-actions library-tools">
         {!browserEdition&&page==='all'&&!query&&<button className="button" onClick={onSetup}><ShieldCheck size={16}/>会前检查</button>}
+        {!browserEdition&&page==='all'&&!query&&<button className="button" disabled={importing} title="从录音创建会议，先保存到本机，确认后再转写"
+          onClick={async()=>{setImporting(true);try{await onImport()}finally{setImporting(false)}}}>
+          <Upload size={16}/>{importing?'正在导入…':'导入录音'}</button>}
         <button className="button primary" onClick={onNew}><Plus size={16}/>新建会议</button>
       </div></header>
     {query?results.length?<div className="meeting-list">{results.map((r,index)=><button className="meeting-row search-row" key={r.id+'-'+index}
@@ -49,17 +53,20 @@ export function Library({page,meetings,query,results,onOpen,onNew,onSetup}:{
 
 function Updates({notify}:{notify:Notify}){
   const [automatic,setAutomatic]=useState<boolean>()
-  const [progress,setProgress]=useState(-1)
+  const [transfer,setTransfer]=useState({percent:-1,message:'',canPause:false})
+  const progress=transfer.percent
   useEffect(()=>{void go('app:update-pref').then(setAutomatic).catch(()=>{})},[])
   useEffect(()=>{
-    if(progress<0)return
-    const timer=setInterval(()=>void go('app:update-progress').then(n=>{if(n>=0)setProgress(n)}).catch(()=>{}),500)
-    return ()=>clearInterval(timer)
+    let active=true
+    const poll=()=>void go('app:update-progress').then(next=>{if(active)setTransfer(next)}).catch(()=>{})
+    poll()
+    const timer=setInterval(poll,progress>=0?500:2500)
+    return ()=>{active=false;clearInterval(timer)}
   },[progress>=0])
   async function download(version:string){
-    setProgress(0)
+    setTransfer({percent:0,message:'正在核对版本',canPause:false})
     try{const message=await go('app:update-now',version);if(message)notify(message)}
-    catch(e){notify(errorText(e),true)}finally{setProgress(-1)}
+    catch(e){notify(errorText(e),true)}finally{setTransfer({percent:-1,message:'',canPause:false})}
   }
   const [checking,setChecking]=useState(false)
   const [result,setResult]=useState<{current:string;latest:string;available:boolean;asset:string}>()
@@ -67,8 +74,10 @@ function Updates({notify}:{notify:Notify}){
   return <section className="settings-section"><h2>应用更新</h2>
     <label className="check"><input type="checkbox" disabled={automatic===undefined} checked={!!automatic} onChange={e=>void go('app:update-pref',e.target.checked).then(setAutomatic).catch(e=>notify(errorText(e),true))}/>启动时自动检查 GitHub 正式版</label>
     <p>检查时不发送会议资料。确认后才下载并校验。{windowsDesktop?'安装版自动重启，便携版请解压到新目录。':'打开 DMG 后，请退出旧版并拖入应用程序目录替换。'}同机同账户沿用本地设置，建议先备份。</p>
-    {progress>=0&&<p role="status"><progress value={progress} max="100"/> {progress}%</p>}
-    <div className="inline-actions"><button className="button compact" disabled={checking} onClick={async()=>{
+    <p>下载中断后，重新检查更新并确认即可续传同一版本。</p>
+    {progress>=0&&<div className="inline-actions"><span role="status">{transfer.message} <progress value={progress} max="100"/> {progress}%</span>
+      {transfer.canPause&&<button className="text-button" onClick={()=>void go('app:update-pause').catch(e=>notify(errorText(e),true))}>暂停下载</button>}</div>}
+    <div className="inline-actions"><button className="button compact" disabled={checking||progress>=0} onClick={async()=>{
       setChecking(true);setResult(undefined)
       try{setResult(await go('app:updates'))}catch{notify('无法检查更新，请稍后重试或打开 GitHub 发行页。',true)}finally{setChecking(false)}
     }}>{checking?'正在检查…':'检查更新'}</button>

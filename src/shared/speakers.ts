@@ -1,4 +1,5 @@
-import type { InsightEvidence, Segment } from './types.ts'
+import type { InsightEvidence, Segment, SummaryVersion } from './types.ts'
+import { summaryText } from './transcript.ts'
 
 export function speakerLabels(segments:Segment[]) {
   const groups=new Map<string,number>()
@@ -41,4 +42,28 @@ export function statementSpeaker(evidence:InsightEvidence[],labels:Map<string,st
   const names=new Set(evidence.map(e=>labels.get(e.segmentId)))
   if(names.has(undefined))return original.includes('未识别')?original:'发言人待确认'
   return names.size===1?[...names][0]!:names.size>1?'多位发言人':original
+}
+
+// Group only within one two-minute window. Recompute after speaker corrections.
+export function summaryParagraphs(statements:SummaryVersion['statements'],labels:Map<string,string>){
+  const rows:SummaryVersion['statements']=[]
+  let previous:string|undefined
+  for(const item of statements){
+    if(!item.evidence.length)continue
+    const speaker=statementSpeaker(item.evidence,labels,item.speaker)
+    const identified=item.evidence.every(ref=>labels.get(ref.segmentId)===speaker)
+    const text=summaryText(item.text,item.speaker)||item.text
+    const last=rows.at(-1)
+    if(last&&identified&&previous===speaker){
+      const separator=/[。！？!?…，,；;：:]$/.test(last.text)?'':last.text.endsWith('.')?' ':'。'
+      last.text+=separator+text
+      for(const ref of item.evidence){
+        if(!last.evidence.some(saved=>saved.segmentId===ref.segmentId))last.evidence.push(ref)
+      }
+    }else{
+      rows.push({speaker,text,evidence:[...item.evidence]})
+    }
+    previous=identified?speaker:undefined
+  }
+  return rows
 }

@@ -136,7 +136,7 @@ export interface Commands extends DesktopMaterialCommands, AgentPolicyCommands, 
   'capture:stream': { a: [string, number, ArrayBuffer, Source?]; r: void }
   'capture:phase': { a: [string, 'recording' | 'paused']; r: void }
   'capture:stop': { a: [string, string?]; r: void }
-  'capture:import': { a: [string]; r: boolean }
+  'capture:import': { a: [string]; r: boolean|'duplicate' }
   'asr:retry': { a: [string, boolean, boolean, { destination:ModelDestination; importedOnly?:boolean; file?:boolean }?]; r: void }
   'settings:get': { a: []; r: Settings }
   'settings:save': { a: [SettingsUpdate]; r: Settings }
@@ -163,11 +163,13 @@ export interface Commands extends DesktopMaterialCommands, AgentPolicyCommands, 
   'app:privacy': { a: ['mic' | 'system']; r: void }
 }
 export interface DesktopDocumentCommands {
+  'capture:import-new':{a:[];r:string|null}
   'agenda:read': {a:[string,ArrayBuffer];r:string}
   'materials:retry': {a:[string,string];r:Material}
   'app:update-now':{a:[string];r:string}
   'app:update-pref':{a:[boolean?];r:boolean}
-  'app:update-progress':{a:[];r:number}
+  'app:update-progress':{a:[];r:{percent:number;message:string;canPause:boolean}}
+  'app:update-pause':{a:[];r:void}
   'app:updates':{a:[];r:{current:string;latest:string;available:boolean;asset:string}}
   'app:release':{a:[string?];r:void}
   'app:aa-view': {a:[boolean];r:boolean}

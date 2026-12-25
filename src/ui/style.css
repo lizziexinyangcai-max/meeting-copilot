@@ -111,17 +111,12 @@ kbd{font-size:10px;letter-spacing:.02em}
 .resize-handle.horizontal{width:100%;height:1px;cursor:row-resize}
 .resize-handle.horizontal::after{inset:-4px 0}
 .resize-handle.horizontal::before{content:"";position:absolute;inset:-1px calc(50% - 13px);background:var(--line-strong);border-radius:4px}
-.notes-workspace{display:flex;flex-direction:column;height:100%;min-height:0}
-.notes-overview{display:flex;flex:none;min-height:85px;max-height:62%;flex-direction:column;background:var(--paper)}
-.notes-overview-body,.notes-edit-scroll{min-height:0;overflow:auto;scrollbar-width:thin;flex:1}
-.notes-switch{padding:6px 13px;display:flex;gap:6px;align-items:center;border-bottom:1px solid var(--line)}
-.notes-switch .button{border:0;min-height:29px;color:var(--muted)}
-.notes-switch [aria-pressed=true]{background:var(--accent-soft);color:var(--accent)}
+.note-only:not([hidden]){min-height:100%;display:flex;flex-direction:column}
+.note-only .notes{flex:1}
+.work-area>.tabs{gap:clamp(11px,1.6vw,24px);padding-inline:15px}
 .notes-attachments{padding:8px 12px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px}
 .notes-sharing{align-self:center}
 .notes-return{margin:12px 16px 0}
-.notes-workspace .notes,.notes-workspace .document-pane{min-height:0}
-.notes-workspace .notes{min-height:100%}
 .main{flex:1 1 auto;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden}
 .library,.admin{width:100%;height:100%;overflow:auto;padding:40px clamp(24px,5vw,76px);scrollbar-width:thin}
 .library-header{display:flex;align-items:center;gap:13px;margin:3px 0 26px}
@@ -194,8 +189,16 @@ button.meeting-row:hover{background:var(--raised);color:var(--accent)}
 .format-bar{display:flex;gap:1px;align-items:center;min-height:38px;padding:0 7px;border-bottom:1px solid var(--line);overflow:auto;scrollbar-width:none}
 .format-bar .icon{width:28px;height:28px}
 .format-bar span{margin-left:auto;color:var(--quiet);font-family:var(--mono);font-size:10px;padding-left:8px}
-.notepad>textarea{width:100%;flex:1;min-height:206px;resize:none;border:0;padding:17px 16px;outline:none;background:transparent;line-height:1.78;font:13px/1.75 var(--mono);border-radius:0}
-.notepad>textarea::placeholder{color:var(--quiet)}
+.note-body{padding:13px 16px;flex:1;display:flex;flex-direction:column;min-width:0}
+.note-block{min-width:0;display:flex;flex-direction:column}
+.note-block:last-child{flex:1}
+.note-block textarea{field-sizing:content;width:100%;flex:auto;min-height:28px;resize:none;border:0;padding:0;outline:none;background:transparent;font-family:inherit;line-height:1.8;font-size:14px;border-radius:0}
+.note-block textarea::placeholder{color:var(--quiet)}
+.note-picture{margin:5px 0 9px;position:relative;width:fit-content;max-width:100%}
+.note-zoom{display:block;max-width:100%;cursor:zoom-in;padding:0}
+.note-zoom img{display:block;max-width:100%;max-height:450px;object-fit:contain;border-radius:6px}
+.note-remove{position:absolute;right:5px;top:5px;opacity:0}
+.note-picture:is(:hover,:focus-within) .note-remove{opacity:1}
 .notepad footer{display:flex;justify-content:space-between;padding:9px 13px;border-top:1px solid var(--line);color:var(--quiet);font-size:10px}
 .notepad footer span:first-child{display:flex;align-items:center;gap:6px}
 .notepad footer .local-dot{width:5px;height:5px}
@@ -247,6 +250,7 @@ button.timestamp:hover{outline:1px solid var(--accent)}
 .chat-message small{display:block;margin-bottom:5px;font-size:10px}
 .chat-form{padding:7px 10px 11px;border-top:1px solid var(--line)}
 .chat-form .check{font-size:10px}
+#chat-keys{display:block;text-align:right;color:var(--muted);font-size:11px;margin-top:3px}
 .question-box{position:relative;margin-top:7px}
 .question-box textarea{width:100%;resize:none;padding-right:38px}
 .question-box button{position:absolute;right:5px;bottom:6px}
@@ -308,6 +312,8 @@ button.record-status:hover{text-decoration:underline}
 .recipient{display:block;font-family:var(--mono);color:var(--muted);font-size:11px;overflow-wrap:anywhere}
 .import-options{display:grid;gap:10px}
 .import-options .inline-actions .button{flex:1}
+.import-options summary{color:var(--accent);cursor:pointer;font-weight:550}
+.import-options details .inline-actions{margin-top:8px}
 .import-status{display:grid;gap:6px;color:var(--accent);padding:12px;background:var(--accent-soft);border-radius:9px}
 .import-status small{font-size:12px}
 .settings-grid .settings-card{gap:12px;padding:17px 18px}
@@ -354,9 +360,18 @@ button.record-status:hover{text-decoration:underline}
 .insight-topic-text strong{font-weight:675;margin-right:3px}
 .insight-time{width:max-content;font:600 11px/1.45 var(--mono);color:var(--accent);text-decoration:underline;text-underline-offset:3px;padding:3px 1px}
 .insight-time:hover{background:var(--accent-soft);border-radius:4px}
-.summary-versions{display:grid;gap:16px}
-.summary-version{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
-.summary-version h3{font:600 12px/1.5 var(--mono);color:var(--accent);margin:0 0 6px}
+.compact-summary .insight-heading{margin-bottom:8px;gap:6px}
+.summary-versions{margin-left:5px}
+.summary-version{position:relative;padding:0 0 8px 16px;font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+.summary-version:last-child{padding-bottom:0}
+.summary-version:not(:last-child)::before{content:"";position:absolute;left:0;top:11px;height:100%;width:1px;background:var(--line)}
+.summary-version::after{content:"";position:absolute;left:-3px;top:7px;width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.summary-line+.summary-line{margin-top:2px}
+.summary-name{font:inherit;font-weight:650;color:var(--accent);margin-right:6px;padding:0}
+.summary-name:hover,.summary-name:focus-visible{text-decoration:underline;text-underline-offset:3px}
+.summary-links{display:inline;margin-left:4px}
+.summary-links summary{display:inline-block;color:var(--muted);cursor:pointer;letter-spacing:1px;padding-inline:3px;font-weight:700;list-style:none}
+.summary-links summary:hover{color:var(--accent)}
 .legacy-summary>summary{color:var(--muted);cursor:pointer;font-size:12px;padding:6px 0}
 .insight-evidence{display:flex;gap:9px;flex-wrap:wrap;margin-top:5px}
 .insight-error{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:9px 12px;margin:0 0 10px;border-radius:7px;background:var(--warn-bg);color:var(--warning)}

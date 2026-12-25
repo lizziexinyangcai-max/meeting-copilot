@@ -1,3 +1,4 @@
+import { plainNotes } from '../shared/transcript.ts'
 import { minutesText } from '../shared/minutes-view.ts'
 import { writeFile } from 'node:fs/promises'
 import { Document, HeadingLevel, Packer, PageOrientation, Paragraph, TextRun } from 'docx'
@@ -22,7 +23,7 @@ export function meetingMarkdown(detail: MeetingDetail, documentId?: string) {
   ]
   if(m.background) lines.push('## 会议背景','',m.background,'')
   if(doc) lines.push('## 会议纪要','',cleanCitations(doc.content,doc.evidence),'')
-  if(notes) lines.push('## 人工笔记','',notes,'')
+  if(notes) lines.push('## 人工笔记','',plainNotes(notes),'')
   if(insights.topics.length) lines.push('## 核心摘要','',...insights.topics.map(item=>'- ['+time(item.evidence[0].startMs)+'] **'+item.title+'** '+item.text),'')
   if(insights.questions.length) {
     const status={open:'待追问',answered:'已回答',withdrawn:'已撤下'}

@@ -7,15 +7,36 @@ import { AlignLeft, AudioLines, Bold, Check, ChevronDown, Clock3, Code2, FileTex
 import type { DocMode, GeneratedDocument, InsightRuntime, Material, MeetingDetail, Segment, Settings, Source, Template, TranslationRuntime } from '../shared/types'
 import { reviewSections, visibleQuestions } from '../shared/diligence'
 import { TranscriptFeed } from './transcript-feed'
-import { transcriptText } from '../shared/transcript'
+import { noteImage, noteSections, transcriptText } from '../shared/transcript'
 import { DiligenceQuestions, LiveSummary } from './live-insights'
 import { FeishuPublish } from './feishu'
 import { MeetingMaterials, PreviewDialog, Screenshots, type Preview } from './materials'
 import { browserEdition } from '../web/client'
-import { clock, Empty, errorText, go, Markdown, Modal, ResizeHandle, sourceName, type Notify, type Seek } from './base'
+import { clock, Empty, errorText, go, Markdown, Modal, sourceName, type Notify, type Seek } from './base'
 
 type Activity = Record<string,{message:string;delta:string}>
 interface SharedProps { detail:MeetingDetail;seek:Seek;notify:Notify }
+
+function NotePicture({item,meeting,onOpen,onRemove}:{item?:Material;meeting:string;onOpen:(p:Preview)=>void;onRemove?:()=>void}){
+  const [picture,setPicture]=useState<Preview>()
+  const [failed,setFailed]=useState(false)
+  const imageId=item?.id
+  useEffect(()=>{
+    let active=true
+    setPicture(undefined);setFailed(false)
+    if(imageId)void go('materials:open',imageId,meeting).then(value=>{
+      if(active&&value.material.meetingId===meeting&&value.image)setPicture(value)
+      else if(active)setFailed(true)
+    }).catch(()=>{if(active)setFailed(true)})
+    return()=>{active=false}
+  },[meeting,imageId,item?.version])
+  return <figure className="note-picture">
+    {picture?<button type="button" className="note-zoom" title="点击放大" onClick={()=>onOpen(picture)}>
+      <img loading="lazy" src={picture.image} alt={picture.material.name}/>
+    </button>:<span className="muted">{failed?'图片无法读取':item?'正在加载图片…':'图片暂不可用'}</span>}
+    {onRemove&&<button className="button compact note-remove" title="保留会议材料中的原图" onClick={onRemove}>移出笔记</button>}
+  </figure>
+}
 
 function Notes({detail,seek,notify,currentTime,onAttachments}:SharedProps & {currentTime:number;onAttachments?:()=>void}) {
   const id=detail.meeting.id
@@ -29,18 +50,50 @@ function Notes({detail,seek,notify,currentTime,onAttachments}:SharedProps & {cur
   const fileInput=useRef<HTMLInputElement>(null)
   const loadAttachments=useCallback(async()=>setAttachments((await go('materials:list',id)).filter(item=>item.path==='Notes')),[id])
   useEffect(()=>{if(!browserEdition)void loadAttachments().catch(error=>notify(errorText(error),true))},[loadAttachments,notify,detail.materialCount])
+  const input=useRef<HTMLTextAreaElement|null>(null)
+  const sections=useMemo(()=>noteSections(text),[text])
+  const inNote=new Set(sections.map(block=>block.image))
+  const position=()=>{
+    const area=input.current
+    return area?.isConnected?Number(area.dataset.start)+area.selectionStart:latest.current.length
+  }
+  const focusAt=(offset:number)=>{
+    requestAnimationFrame(()=>{
+      if(!mounted.current)return
+      const area=[...document.querySelectorAll<HTMLTextAreaElement>('.note-body textarea')].reverse().find(node=>Number(node.dataset.start)<=offset)
+      if(!area||area.closest('[hidden]'))return
+      const cursor=offset-Number(area.dataset.start)
+      area.focus();area.setSelectionRange(cursor,cursor)
+    })
+  }
+  const insertImage=(image:string,at:number)=>{
+    const mark=noteImage(image)
+    change(latest.current.slice(0,at)+mark+latest.current.slice(at))
+    focusAt(at+mark.length)
+    return at+mark.length
+  }
   const addFiles=async(files:File[])=>{
+    let at=position()
+    const initial=latest.current
+    const images:string[]=[]
     setImporting(true)
     try{
       for(const file of files){
         if(file.size>20*1024*1024)throw Error('每个笔记附件不能超过 20 MB。')
-        const attachment=await go('materials:import',id,file.name.replace(/^image\./,'粘贴的幻灯片.'),await file.arrayBuffer(),true)
-        if(attachment.error)notify(attachment.name+' 已保存，内容无法解析。'+attachment.error,true)
+        const attachment=await go('materials:import',id,file.name.replace(/^image\./,'粘贴的图片.'),await file.arrayBuffer(),true)
+        if(['png','jpg','jpeg'].includes(attachment.type))images.push(attachment.id)
+        else if(attachment.error)notify(attachment.name+' 已保存，内容无法解析。'+attachment.error,true)
       }
     }catch(error){notify(errorText(error),true)}
-    finally{setImporting(false);await loadAttachments().catch(error=>notify(errorText(error),true))}
+    finally{
+      if(mounted.current){
+        if(initial!==latest.current)at=position()
+        for(const image of images)at=insertImage(image,at)
+        setImporting(false)
+        await loadAttachments().catch(error=>notify(errorText(error),true))
+      }
+    }
   }
-  const input=useRef<HTMLTextAreaElement>(null)
   const latest=useRef(text)
   const timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined)
   const queued=useRef<Promise<unknown>>(Promise.resolve())
@@ -69,14 +122,15 @@ function Notes({detail,seek,notify,currentTime,onAttachments}:SharedProps & {cur
     timer.current=setTimeout(flush,400)
   }
   const format=(left:string,right='',example='')=>{
-    const area=input.current
+    const area=input.current?.isConnected?input.current:document.querySelector<HTMLTextAreaElement>('.note-body textarea')
     if(!area)return
     const start=area.selectionStart,end=area.selectionEnd
-    const selection=text.slice(start,end)||example
+    const selection=area.value.slice(start,end)||example
     area.focus()
     if(!document.execCommand('insertText',false,left+selection+right)){
       area.setRangeText(left+selection+right,start,end,'end')
-      change(area.value)
+      const block=sections.find(item=>item.start===Number(area.dataset.start))!
+      change(text.slice(0,block.start)+area.value+text.slice(block.start+block.text.length))
     }
   }
   const tools=[
@@ -103,14 +157,25 @@ function Notes({detail,seek,notify,currentTime,onAttachments}:SharedProps & {cur
         <input ref={fileInput} hidden type="file" multiple accept=".pptx,.png,.jpg,.jpeg,.pdf" disabled={importing}
           onChange={e=>{const files=[...e.currentTarget.files??[]];e.currentTarget.value='';if(files.length)void addFiles(files)}}/>
         {onAttachments&&<button className="button compact" onClick={onAttachments}>截图记录</button>}
-        {attachments.map(item=><button className="button compact" key={item.id} onClick={()=>void go('materials:open',item.id,id).then(setFilePreview).catch(error=>notify(errorText(error),true))}>
+        {attachments.filter(item=>!inNote.has(item.id)).map(item=>['png','jpg','jpeg'].includes(item.type)
+          ?<button className="button compact" key={item.id} onClick={()=>insertImage(item.id,position())}>插入图片 · {item.name}</button>
+          :<button className="button compact" key={item.id} onClick={()=>void go('materials:open',item.id,id).then(setFilePreview).catch(error=>notify(errorText(error),true))}>
           {item.name}{item.error?' · 解析失败':''}</button>)}
-        {!!attachments.length&&!detail.meeting.privateMode&&<small className="notes-sharing muted">在上方确认授权后，Copilot 可使用附件内容。</small>}
+        {!!attachments.length&&!detail.meeting.privateMode&&<small className="notes-sharing muted">在「核心摘要」授权后可使用附件内容。</small>}
       </div>}
-      {preview?<div className="note-preview">{text?<Markdown content={text} seek={seek}/>:<Empty icon={<AlignLeft/>} title="还没有笔记"/>}</div>
-      :<textarea ref={input} aria-label="我的笔记 Markdown" value={text} spellCheck={false} onChange={e=>change(e.target.value)} onBlur={flush}
+      <div className={'note-body'+(preview?' note-preview':'')}>
+      {preview&&!text&&<Empty icon={<AlignLeft/>} title="还没有笔记"/>}
+      {sections.map((block,index)=>{
+        const end=block.start+block.text.length
+        const image=block.image
+        return <div className="note-block" key={index}>
+        {preview?(block.text&&<Markdown content={block.text} seek={seek}/>)
+        :<textarea data-start={block.start} rows={1} aria-label={index?'图片后的笔记 '+index:'我的笔记 Markdown'} value={block.text}
+          spellCheck={false} onFocus={e=>{input.current=e.currentTarget}}
+          onChange={e=>change(text.slice(0,block.start)+e.target.value+text.slice(end))} onBlur={flush}
         onPaste={e=>{
           if(browserEdition)return
+          input.current=e.currentTarget
           const files=[...e.clipboardData.files]
           if(!files.length&&/PowerPoint|mso-presentation|schemas-microsoft-com:office:powerpoint/i.test(e.clipboardData.getData('text/html'))){
             const slide=e.clipboardData.getData('text/plain').trim()
@@ -118,9 +183,26 @@ function Notes({detail,seek,notify,currentTime,onAttachments}:SharedProps & {cur
           }
           if(files.length){e.preventDefault();if(!importing)void addFiles(files)}
         }}
-        onKeyDown={e=>{if((e.metaKey||e.ctrlKey)&&e.key==='b'){e.preventDefault();format('**','**','文字')}}}
-        placeholder="记录会议中的关键数据、判断和待追问的问题。"/>}
-      <footer><span><span className="local-dot"/>本地自动保存</span><span>{[...text].length.toLocaleString()} 字符</span></footer>
+        onKeyDown={e=>{
+          if(e.nativeEvent.isComposing)return
+          if((e.metaKey||e.ctrlKey)&&e.key==='b'){e.preventDefault();format('**','**','文字');return}
+          const area=e.currentTarget
+          if(e.shiftKey||area.selectionStart!==area.selectionEnd)return
+          if(e.key==='ArrowLeft'&&index&&area.selectionStart===0){
+            e.preventDefault()
+            const before=sections[index-1]
+            focusAt(before.start+before.text.length)
+          }
+          if(e.key==='ArrowRight'&&image&&area.selectionStart===block.text.length){
+            e.preventDefault();focusAt(sections[index+1].start)
+          }
+        }}
+        placeholder={index||text?'':browserEdition?'记录会议中的关键数据、判断和待追问的问题。':'记录要点、粘贴图片，或把文件拖到这里。'}/>}
+        {image&&<NotePicture key={image} item={attachments.find(item=>item.id===image)} meeting={id} onOpen={setFilePreview}
+          onRemove={preview?undefined:()=>{change(text.slice(0,end)+text.slice(end+noteImage(image).length));focusAt(end)}}/>}
+      </div>})}
+      </div>
+      <footer><span><span className="local-dot"/>本地自动保存</span><span>{sections.reduce((sum,part)=>sum+[...part.text].length,0).toLocaleString()} 字符</span></footer>
     </div>
     {filePreview&&<PreviewDialog preview={filePreview} onClose={()=>setFilePreview(undefined)}/>}
   </div>
@@ -194,17 +276,15 @@ export function Workspace({settings,detail,seek,notify,tab,onTab,generate,curren
   insightRuntime:InsightRuntime;onEnable:(token?:string)=>Promise<void>;onDisable:()=>Promise<void>;onRetry:()=>Promise<void>;onQuestions:()=>void
   onImport?:()=>void
 }) {
-  const [overviewHeight,setOverviewHeight]=useState(()=>Math.min(550,Math.max(85,Number(localStorage.getItem('notes-overview-height'))||238)))
-  const tabItems=browserEdition?[['notes','会议笔记'],['doc','完整纪要'],['summary','核心摘要'],['checks','待核实事项']]:
-    [['notes','会议笔记'],['doc','完整纪要'],['data','结构化数据'],['materials','会议材料']]
-  const notesSelected=['notes','summary','checks','screenshots'].includes(tab)
+  const tabItems=[['notes','会议笔记'],['summary','核心摘要'],['doc','完整纪要'],['checks','待核实事项'],
+    ...browserEdition?[]:[['data','结构化数据'],['materials','会议材料']]]
   const latest=detail.documents.find(item=>item.mode!=='summary')??detail.documents[0]
   const checks=latest?reviewSections(latest.content).join('\n'):''
   const findings=(insightRuntime.preview??detail.insights).findings??[]
   const labels={metric:'关键数据',gap:'信息缺口',contradiction:'说法不一致',topic:'议题'}
   const items=tab==='data'?findings.filter(item=>item.kind==='metric'||item.kind==='topic'):findings.filter(item=>item.kind==='contradiction'||item.kind==='gap')
   const summary=<>
-        <LiveSummary embedded={!browserEdition} detail={detail} runtime={insightRuntime} seek={seek} destination={(settings?.taskDestinations?.analysis??(settings?{baseUrl:settings.llm.baseUrl,model:settings.chatModel.trim()||settings.llm.model}:undefined))}
+        <LiveSummary embedded={false} detail={detail} runtime={insightRuntime} seek={seek} destination={(settings?.taskDestinations?.analysis??(settings?{baseUrl:settings.llm.baseUrl,model:settings.chatModel.trim()||settings.llm.model}:undefined))}
           onEnable={onEnable} onDisable={onDisable} onRetry={onRetry} onQuestions={onQuestions}/>
         {(detail.documents.some(doc=>doc.mode==='summary')||activity.generate)&&<details className="saved-summaries" open={activity.generate?true:undefined}>
           <summary>已保存的摘要</summary>
@@ -217,31 +297,18 @@ export function Workspace({settings,detail,seek,notify,tab,onTab,generate,curren
           {item.materials.map(ref=><details key={ref.id}><summary>{ref.name} · {ref.location} · 版本 {ref.version}</summary><p>{ref.text}</p></details>)}
         </article>)}
         {tab==='checks'&&checks&&<div className="document-sheet"><Markdown content={checks} evidence={latest?.evidence} seek={seek}/></div>}
-        {!items.length&&(tab==='data'||!checks)&&<Empty icon={<ListChecks size={25}/>} title="暂无分析结果">在「会议笔记」开启实时分析后，可在这里查看结果和对应的原话。</Empty>}
+        {!items.length&&(tab==='data'||!checks)&&<Empty icon={<ListChecks size={25}/>} title="暂无分析结果">在「核心摘要」开启实时分析后，可在这里查看结果和对应的原话。</Empty>}
       </div>
   return <section className="work-area" aria-label="会议工作台">
-    <div className="tabs" role="tablist">{tabItems.map(([id,label])=><button role="tab" aria-selected={!browserEdition&&id==='notes'?notesSelected:tab===id} key={id} onClick={()=>onTab(id)}>{label}</button>)}</div>
+    <div className="tabs" role="tablist">{tabItems.map(([id,label])=><button role="tab" aria-selected={tab===id||id==='notes'&&tab==='screenshots'} key={id} onClick={()=>onTab(id)}>{label}</button>)}</div>
     <div className="workspace-scroll" role="tabpanel">
-      {!browserEdition&&notesSelected&&<div className="notes-workspace">
-        <section className="notes-overview" style={{height:overviewHeight}}>
-          <div className="notes-switch">
-            <button className="button compact" aria-pressed={tab!=='checks'} onClick={()=>onTab(tab==='screenshots'?'screenshots':'notes')}>核心摘要</button>
-            <button className="button compact" aria-pressed={tab==='checks'} onClick={()=>onTab('checks')}>待核实事项</button>
-          </div>
-          <div className="notes-overview-body">{tab==='checks'?analysis:summary}</div>
-        </section>
-        <ResizeHandle side="top" label="调整摘要与笔记高度" width={overviewHeight} min={85} max={550} onResize={size=>{
-          setOverviewHeight(size);localStorage.setItem('notes-overview-height',String(size))
-        }}/>
-        <div className="notes-edit-scroll">
-          {tab==='screenshots'?<><button className="button compact notes-return" onClick={()=>onTab('notes')}>返回笔记</button>
-            <Screenshots meeting={detail.meeting} settings={settings} notify={notify}/></>:
-            <Notes detail={detail} seek={seek} notify={notify} currentTime={currentTime} onAttachments={()=>onTab('screenshots')}/>}
-        </div>
-      </div>}
-      {browserEdition&&tab==='notes'&&<Notes detail={detail} seek={seek} notify={notify} currentTime={currentTime}/>}
-      {browserEdition&&tab==='summary'&&summary}
-      {(tab==='data'||browserEdition&&tab==='checks')&&analysis}
+      <div className="note-only" hidden={tab!=='notes'}>
+        <Notes key={detail.meeting.id} detail={detail} seek={seek} notify={notify} currentTime={currentTime} onAttachments={()=>onTab('screenshots')}/>
+      </div>
+      {tab==='screenshots'&&!browserEdition&&<><button className="button compact notes-return" onClick={()=>onTab('notes')}>返回笔记</button>
+        <Screenshots meeting={detail.meeting} settings={settings} notify={notify}/></>}
+      {tab==='summary'&&summary}
+      {(tab==='data'||tab==='checks')&&analysis}
       {tab==='materials'&&!browserEdition&&<MeetingMaterials key={detail.meeting.id} meeting={detail.meeting} settings={settings} notify={notify}/>}
       {tab==='doc'&&<Documents detail={detail} seek={seek} notify={notify} summary={false} version={version} onVersion={onVersion}
         activity={activity.generate} generate={()=>generate('detailed')} onImport={onImport}/>}
@@ -272,6 +339,7 @@ export function RightPanel({settings,detail,seek,notify,activity,run,tab,onTab,o
   const [retry,setRetry]=useState(false)
   const [full,setFull]=useState(false)
   const [authorized,setAuthorized]=useState(false)
+  const canAsk=!!question.trim()&&authorized&&!pendingQuestion&&!detail.meeting.privateMode
   const [chatTranscript,setChatTranscript]=useState(false)
   const {target,selector}=useSavedAsr(settings)
   const [retryAllowed,setRetryAllowed]=useState(false)
@@ -338,7 +406,7 @@ export function RightPanel({settings,detail,seek,notify,activity,run,tab,onTab,o
         {response.delta&&<Markdown content={response.delta} seek={seek} plainLinks={general}/>}</article>}
     </div>
       <form className="chat-form" onSubmit={async e=>{
-        e.preventDefault();if(!question.trim()||!authorized||pendingQuestion)return
+        e.preventDefault();if(!canAsk)return
         setPendingQuestion(question.trim())
         try{
           if(general){
@@ -350,9 +418,17 @@ export function RightPanel({settings,detail,seek,notify,activity,run,tab,onTab,o
         catch(err){notify(errorText(err),true)}finally{setPendingQuestion('')}
       }}>
         <label className="check"><input type="checkbox" checked={authorized&&!detail.meeting.privateMode} disabled={detail.meeting.privateMode} onChange={e=>setAuthorized(e.target.checked)}/>{general?'仅发送本次问题给 '+(targetModel?.model??'问答模型'):'允许将问题和本场会议内容发送给问答模型'}</label>
-        <div className="question-box"><textarea rows={2} value={question} onChange={e=>setQuestion(e.target.value)} aria-label="会议问题"
+        <div className="question-box"><textarea rows={2} value={question} onChange={e=>setQuestion(e.target.value)} aria-label="会议问题" aria-describedby="chat-keys"
+          onKeyDown={e=>{
+            if(e.key!=='Enter'||e.shiftKey||e.ctrlKey||e.metaKey||e.altKey||e.nativeEvent.isComposing||e.nativeEvent.keyCode===229)return
+            e.preventDefault()
+            if(e.repeat)return
+            if(canAsk)e.currentTarget.form?.requestSubmit()
+            else if(question.trim()&&!authorized&&!detail.meeting.privateMode)notify('请先勾选上方的发送授权。')
+          }}
           disabled={detail.meeting.privateMode||!!pendingQuestion} placeholder={detail.meeting.privateMode?'敏感会议已禁用 AI':general?'例如，什么是先进封装？':'例如，哪些收入数据还需要核实？'}/>
-          <button className="icon" aria-label="发送问题" disabled={!question.trim()||!authorized||!!pendingQuestion||detail.meeting.privateMode}><Send size={16}/></button></div>
+          <button className="icon" aria-label="发送问题" title="发送问题 (Enter)" disabled={!canAsk}><Send size={16}/></button></div>
+        <small id="chat-keys">Enter 发送 · Shift + Enter 换行</small>
       </form></>}
     {editing&&<Modal title={'校正逐字稿 · '+clock(editing.startMs)} onClose={()=>{if(!saveBusy)setEditing(null)}}>
       <div className="form-body"><label className="field">转写原文<div className="original-text">{editing.raw}</div></label>

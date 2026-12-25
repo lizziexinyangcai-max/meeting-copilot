@@ -1,5 +1,5 @@
 import { closeSync, createReadStream, existsSync, openSync, readdirSync, readFileSync, readSync, statSync } from 'node:fs'
-import { mkdir, open, rename, rm, statfs } from 'node:fs/promises'
+import { mkdir, open, readFile, readdir, rename, rm, statfs } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Readable, pipeline } from 'node:stream'
 import { promisify } from 'node:util'
@@ -15,6 +15,26 @@ export const safeId = (value: string) => /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{
 export const isSource = (input: string): input is Source => audioSources.some(source=>source === input)
 export const chunkPath = (root: string, chunk: AudioChunk) =>
   join(root,chunk.meetingId,chunk.source,`${chunk.startFrame}-${chunk.frames}.wav`)
+
+// A previous version appended the same recording again when the user retried
+// with the file picker. Keep the playable audio intact and skip only a proven copy.
+export async function distinctImports(root:string,parts:AudioChunk[],signal:AbortSignal){
+  const half=parts.length/2
+  if(!half||!Number.isInteger(half))return parts
+  const originals=await readdir(join(root,parts[0].meetingId,'originals')).catch(()=>[])
+  if(originals.length!==2)return parts
+  const offset=parts[half].startFrame-parts[0].startFrame
+  for(let i=0;i<half;i++){
+    const a=parts[i],b=parts[i+half]
+    if(a.frames!==b.frames||a.startFrame+offset!==b.startFrame)return parts
+  }
+  for(let i=0;i<half;i++){
+    signal.throwIfAborted()
+    const [left,right]=await Promise.all([parts[i],parts[i+half]].map(part=>readFile(chunkPath(root,part))))
+    if(left.length!==44+parts[i].frames*2||!left.equals(right))return parts
+  }
+  return parts.slice(0,half)
+}
 
 export function wavHeader(pcmLength: number) {
   if (!Number.isInteger(pcmLength) || pcmLength < 0 || pcmLength > 0xffff_ffdb) throw Error('WAV 文件超出大小限制。')

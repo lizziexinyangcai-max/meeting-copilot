@@ -1,14 +1,14 @@
 name: Desktop checks
 on:
   push:
-    branches: [main]
+    branches: [main, 'release/**']
     tags: ['v*']
   pull_request:
 permissions:
   contents: read
 jobs:
   test:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
@@ -37,10 +37,13 @@ jobs:
       - run: npm ci
       - run: npm run source:check
       - run: npm run typecheck
-      - run: node --experimental-transform-types --test tests/windows.test.ts tests/core.test.ts
+      - run: node --experimental-transform-types --test tests/windows.test.ts tests/core.test.ts tests/provider-upgrade.test.ts tests/insights.test.ts tests/meeting-assistant.test.ts
       - run: npm run package:win
       - name: Verify extracted desktop app without credentials
         shell: pwsh
         run: |
           Expand-Archive -Path outputs/*-Windows-x64.zip -DestinationPath work/win-test
+          $env:MC_TEST_EXECUTABLE = (Resolve-Path 'work/win-test/Meeting Copilot/Meeting Copilot.exe').Path
           node scripts/test-setup.mjs --packaged --public-only --worklet
+          if ($LASTEXITCODE -ne 0) { throw "Packaged startup failed" }
+          node scripts/test-transcript.mjs --import

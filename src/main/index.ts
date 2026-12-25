@@ -283,7 +283,8 @@ async function initialize() {
   const installed=windows&&!!process.env.LOCALAPPDATA&&process.execPath.toLowerCase()===
     join(process.env.LOCALAPPDATA,'Programs','Meeting Copilot','Meeting Copilot.exe').toLowerCase()
   const checkRelease=()=>checkUpdate(version,fetch,windows&&!installed)
-  let percent=-1,installing=false
+  let percent=-1,installing=false,updateMessage=''
+  let download:AbortController|undefined
   const updateBusy=()=>busy()||settingsBusy||restoring||installing
   function preference(on?:boolean){
     if(typeof on==='boolean')store.db.prepare("INSERT OR REPLACE INTO agent_policies VALUES('desktop','updates',?)").run(String(on))
@@ -292,6 +293,7 @@ async function initialize() {
   async function upgrade(target:string){
     if(updateBusy()||percent>=0)throw Error('请等待录音、转写或其他任务结束。')
     percent=0
+    updateMessage='正在核对版本'
     try{
       const release=await checkRelease()
       if(release.latest!==target||!release.available||!release.asset)throw Error('版本已变化，请重新检查更新。')
@@ -301,7 +303,18 @@ async function initialize() {
         buttons:['取消',installed?'更新并重启':'下载安装包'],defaultId:1,cancelId:0})
       if(!choice.response)return ''
       if(updateBusy())throw Error('请在会议结束后再更新。')
-      const path=await downloadUpdate(release,app.getPath('downloads'),n=>{percent=n;win?.setProgressBar(n/100)})
+      const controller=new AbortController()
+      download=controller
+      let path:string
+      try{
+        path=await downloadUpdate(release,app.getPath('downloads'),n=>{percent=n;win?.setProgressBar(n/100)},fetch,{
+          cache:join(userData,'update-parts'),signal:controller.signal,status:message=>{updateMessage=message}
+        })
+      }catch(error){
+        if(controller.signal.aborted)return '下载已暂停。重新检查更新并确认后，可从上次进度继续。'
+        throw error
+      }finally{download=undefined}
+      if(controller.signal.aborted)return '已保存到下载目录，可稍后手动安装。'
       if(updateBusy())return '已保存到下载目录，当前任务结束后可手动安装。'
       if(installed){
         installing=true
@@ -317,6 +330,10 @@ async function initialize() {
       return '已校验并保存到下载目录。'
     }finally{percent=-1;win?.setProgressBar(-1)}
   }
+  const chooseRecording=async()=>smoke&&fixture&&(checkImport||process.argv.includes('--smoke-offline-import'))?fixture:
+    (await dialog.showOpenDialog(view(),{properties:['openFile'],filters:[
+      {name:'音频',extensions:['wav','mp3','m4a','aac','aiff','flac']},
+    ]})).filePaths[0]
   const handlers: HandlerTable = {
     'feishu:get':()=>feishu.settings(),
     'feishu:save':async(input,key)=>{
@@ -544,14 +561,29 @@ async function initialize() {
       await speakers.refresh(id,true)
       return store.segments(id).filter(item=>item.speaker?.local==='matched').length
     },
+    'capture:import-new':async()=>{
+      if(busy())throw Error('请等待录音、转写或其他任务完成后再导入。')
+      const path=await chooseRecording()
+      if(!path)return null
+      if(busy())throw Error('请等待当前任务结束。')
+      const title=basename(path,extname(path)).trim()||'导入录音'
+      const {meeting:{id}}=store.create({title,type:'其他',company:'',industry:'',startedAt:new Date().toISOString(),
+        location:'',interviewee:'',participants:'',tags:'',background:'',project:'',templateId:'pitch',privateMode:false})
+      filesBusy=true
+      try{
+        await importAudio(store,root,audio,id,path)
+        return id
+      }catch(error){
+        if(!store.audio(id).length)store.delete(id)
+        throw error
+      }finally{filesBusy=false;changed()}
+    },
     'capture:import':async id=>{
       idle(id)
-      const path=checkImport?fixture:(await dialog.showOpenDialog(view(),{properties:['openFile'],filters:[
-        {name:'音频',extensions:['wav','mp3','m4a','aac','aiff','flac']},
-      ]})).filePaths[0]
+      const path=await chooseRecording()
       if(!path)return false
       idle(id);filesBusy=true
-      try {await importAudio(store,root,audio,id,path);return true}
+      try {return await importAudio(store,root,audio,id,path)}
       finally {filesBusy=false;changed(id)}
     },
     'asr:retry':async(id,rebuild,allowed,target)=>{
@@ -760,7 +792,8 @@ async function initialize() {
     'app:updates':checkRelease,
     'app:update-pref':preference,
     'app:update-now':upgrade,
-    'app:update-progress':()=>percent,
+    'app:update-progress':()=>({percent,message:updateMessage,canPause:!!download&&percent<100}),
+    'app:update-pause':()=>{download?.abort()},
     'app:release':version=>shell.openExternal(updateURL(version)),
     'app:portal':(id,action)=>shell.openExternal(portalUrl(id,action)),
     'app:check':()=>checkDevice(audio,binary,speakers.enabled),

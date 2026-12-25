@@ -4,11 +4,12 @@ import { doubao, doubaoFile, doubaoStandard } from '../shared/provider-presets'
 
 const preference='meeting.saved-asr'
 export function useSavedAsr(settings:Settings|null){
-  const [method,setMethod]=useState(()=>{
+  const [chosen,setMethod]=useState(()=>{
     const value=localStorage.getItem(preference)
     if(value==='standard'||value==='file'||value==='stream')return value
-    return settings?.hasAsrFileKey?'standard':'stream'
+    return undefined
   })
+  const method=chosen??(settings?.hasAsrFileKey?'standard':'stream')
   const endpoint=settings?.asr
   const isDoubao=endpoint?.baseUrl===doubao.baseUrl
   const file=isDoubao&&method!=='stream'

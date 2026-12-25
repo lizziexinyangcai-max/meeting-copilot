@@ -56,6 +56,8 @@ export function AudioImportForm({detail,settings,progress,notify,onClose,onGener
   const processing=meeting.status==='processing'||busy==='asr'
   const locked=recording||processing||busy==='import'
   const imported=detail.sources.includes('import')
+  const previousError=imported&&detail.warning.includes('HTTP 403')
+  const wasInterrupted=imported&&detail.warning.includes('进程在录音或处理期间退出')
   const endpoint=settings?.asr
   const {selector,target,isDoubao}=useSavedAsr(settings)
   const destination=target?.destination
@@ -70,17 +72,21 @@ export function AudioImportForm({detail,settings,progress,notify,onClose,onGener
     setBusy(action==='transcribe'?'asr':'import');setError('')
     try{
       if(action!=='transcribe'){
-        if(!await go('capture:import',meeting.id))return
-        notify('录音已保存到本机。')
+        const result=await go('capture:import',meeting.id)
+        if(!result)return
+        notify(result==='duplicate'?'本场已有相同录音，已跳过重复导入。':'录音已保存到本机。')
       }
       if(!shouldTranscribe||!target)return
       setBusy('asr')
       const importedOnly=action==='import-transcribe'||imported
       await go('asr:retry',meeting.id,false,true,{...target,importedOnly})
       const updated=await go('meeting:open',meeting.id)
-      const hasText=updated.segments.some(segment=>!importedOnly||segment.source==='import')
+      const old=new Set(detail.segments.map(part=>part.id))
+      const relevant=updated.segments.filter(segment=>!importedOnly||segment.source==='import')
+      const count=relevant.filter(segment=>!old.has(segment.id)).length
       setAllowed(false)
-      notify(hasText?'转写已完成，可以查看逐字稿。':'音频处理已完成，未识别到可用的发言。',!hasText)
+      if(updated.meeting.status==='failed')throw Error(updated.warning||'转写中断，录音已保留。')
+      notify(count?'逐字稿新增 '+count+' 条发言。':relevant.length?'没有新增发言，已有逐字稿已保留。':'未识别到有效发言，请先回听确认录音内容。',!relevant.length)
     }catch(error){
       const message=errorText(error)
       setError(message)
@@ -88,23 +94,26 @@ export function AudioImportForm({detail,settings,progress,notify,onClose,onGener
     }
     finally{setBusy(undefined)}
   }
+  const pick=<div className="inline-actions">
+    <button className={'button'+(imported?'':' primary')} disabled={locked||!allowed||!canSend} onClick={()=>void act('import-transcribe')}>选择录音并用{provider}转写</button>
+    <button className="button" disabled={locked} onClick={()=>void act('save')}>{busy==='import'?'正在导入…':'仅保存到本机'}</button>
+  </div>
   return <Modal title="导入与转写录音" onClose={()=>{if(busy!=='import')onClose()}}>
     <div className="form-body">
-      <p>录音将保存到「{meeting.title}」，识别结果会显示在逐字稿中。</p>
+      <p>{imported?'已导入到':'录音将保存到'}「{meeting.title}」，转写结果显示在逐字稿中。</p>
       {recording&&<p className="muted">请先结束录音，再导入或转写。</p>}
       {processing&&<div className="import-status" role="status"><strong>{progress||'正在准备转写…'}</strong><small>可以关闭此窗口。请保持应用运行，转写进度也会显示在逐字稿上方。</small></div>}
-      {imported&&!processing&&<p className="muted">本场已导入的录音会一起处理，已转写的部分会跳过。</p>}
+      {imported&&!processing&&<p className="muted">{wasInterrupted?'上次转写中断。':''}录音已保存在本机，无需再选文件。继续转写会跳过已完成的部分。</p>}
+      {previousError&&!processing&&!error&&<p className="form-error">上次豆包拒绝了文件转写请求（403）。可重试标准版，或在设置里测试录音文件密钥。若已配置实时转写，也可手动选「流式补转」。</p>}
+      {busy==='import'&&<p role="status">正在选择或检查音频，长录音需要一些时间，请勿重复导入。</p>}
       {!processing&&selector(()=>{setAllowed(false);setError('')},locked)}
       {!canSend&&<p className="muted">{blocked}</p>}
       {!processing&&<label className="check"><input type="checkbox" checked={allowed} disabled={locked||!canSend}
         onChange={e=>setAllowed(e.target.checked)}/><span>允许将待转写的录音和专业热词发送给 {provider}<small className="recipient">{destination?.baseUrl}</small></span></label>}
-      {!processing&&<div className="import-options"><div className="inline-actions">
-        <button className="button primary" disabled={locked||!allowed||!canSend} onClick={()=>void act('import-transcribe')}>选择录音并用{provider}转写</button>
-        <button className="button" disabled={locked} onClick={()=>void act('save')}>{busy==='import'?'正在导入…':'仅保存到本机'}</button>
-      </div>
-      {!!detail.sources.length&&<button className="button" disabled={locked||!allowed||!canSend} onClick={()=>void act('transcribe')}>
-        {imported?'转写已导入的录音':'转写本场已保存的录音'}
-      </button>}
+      {!processing&&<div className="import-options">
+        {imported?<><button className="button primary" disabled={locked||!allowed||!canSend} onClick={()=>void act('transcribe')}>转写已导入的录音</button>
+          <details><summary>追加其他录音</summary>{pick}</details></>
+          :<>{pick}{!!detail.sources.length&&<button className="button" disabled={locked||!allowed||!canSend} onClick={()=>void act('transcribe')}>转写本场已保存的录音</button>}</>}
       </div>}
       {!!detail.segments.length&&<p className="muted">已保存 {detail.segments.length} 条发言</p>}
       {error&&<p className="form-error" role="alert">{error}</p>}

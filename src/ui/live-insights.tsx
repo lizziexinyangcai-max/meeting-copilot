@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { speakerLabels, statementSpeaker } from '../shared/speakers'
+import { speakerLabels, summaryParagraphs } from '../shared/speakers'
 import { ArrowUpRight, AudioLines, ListChecks, Sparkles } from 'lucide-react'
 import type { InsightEvidence, InsightQuestion, InsightRuntime, MeetingDetail, ModelDestination } from '../shared/types'
 import { reviewSections, visibleQuestions } from '../shared/diligence'
@@ -41,8 +41,8 @@ export function LiveSummary({detail,runtime,seek,destination,onEnable,onDisable,
   return <div className={'live-summary'+(embedded?' compact-summary':'')}>
     <div className="insight-heading">
       <div>{!embedded&&<h2>核心摘要</h2>}
-        <span className="insight-state" role="status">{progress?'正在更新实时分析':runtime.phase==='error'?'更新中断':
-          latest?'摘要更新于 '+time(latest):runtime.enabled?'等待首段摘要':'实时分析未开启'}</span>
+        <span className="insight-state" role="status" title={latest?'更新于 '+time(latest):undefined}>{progress?'正在更新实时分析':runtime.phase==='error'?'更新中断':
+          versions.length?'每两分钟一组 · 点击发言人回听':latest?'历史摘要':runtime.enabled?'等待首段摘要':'实时分析未开启'}</span>
       </div>
       <div className="inline-actions">
         <button className="button compact" onClick={onQuestions}>尽调问题 <ArrowUpRight size={14}/></button>
@@ -58,17 +58,21 @@ export function LiveSummary({detail,runtime,seek,destination,onEnable,onDisable,
     </div>
     {runtime.phase==='error'&&<div className="insight-error" role="alert"><span>{runtime.message}</span>
       <button className="text-button" onClick={()=>void onRetry()}>重试</button></div>}
-    {versions.length>0&&<div className="summary-versions" aria-label="每两分钟的摘要版本">
-      {[...versions].reverse().map(version=><article className="summary-version" key={version.startMs}>
-        <h3>{clock(version.startMs)}–{clock(version.endMs)}</h3>
-        {version.statements.map(({speaker,text,evidence},i)=><div className="insight-topic" key={evidence[0].segmentId+':'+i}>
-          <Reference item={evidence[0]} seek={seek}/>
-          <div className="insight-topic-text"><p><strong>{statementSpeaker(evidence,labels,speaker)}</strong> {text}</p>
-            {evidence.length>1&&<div className="insight-evidence" aria-label="更多原文">
-              {evidence.slice(1,4).map(item=><Reference key={item.segmentId} item={item} seek={seek}/>)}
-            </div>}
+    {versions.length>0&&<div className="summary-versions" aria-label="每两分钟的发言摘要，点击发言人回听">
+      {[...versions].reverse().map(version=><article className="summary-version" key={version.startMs}
+        aria-label={clock(version.startMs)+' 至 '+clock(version.endMs)}>
+        {summaryParagraphs(version.statements,labels).map(({speaker,text,evidence},i)=>{
+          const first=evidence[0]
+          return <div className="summary-line" key={first.segmentId+':'+i}>
+            <button type="button" className="summary-name" onClick={()=>seek(first.startMs,first.source)}
+              title={'回听 '+clock(first.startMs)+' · '+sourceName[first.source]}>{speaker}</button>
+            {text}
+            {evidence.length>1&&<details className="summary-links">
+              <summary title="更多原文" aria-label="更多原文">···</summary>
+              <div className="insight-evidence">{evidence.slice(1).map(item=><Reference key={item.segmentId} item={item} seek={seek}/>)}</div>
+            </details>}
           </div>
-        </div>)}
+        })}
       </article>)}
     </div>}
     {current.topics.length>0&&<details className="legacy-summary" open={!versions.length}>

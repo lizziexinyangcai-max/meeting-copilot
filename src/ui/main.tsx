@@ -348,7 +348,13 @@ function App(){
               onCreate={(scenario,privateMode)=>{setGuide({scenario,privateMode});setDialog('guided-create')}}/>:
           page==='knowledge'&&!browserEdition?<LocalLibrary notify={notify}/>:
           page==='templates'||page==='dictionary'?<Resources kind={page} templates={templates} notify={notify} onChange={loadTemplates}/>:
-            <Library onSetup={()=>navigate('setup')} page={page} meetings={meetings} query={query.trim()} results={search} onOpen={openMeeting} onNew={()=>setDialog('create')}/>}
+            <Library onImport={()=>run(async()=>{
+              const id=await go('capture:import-new')
+              if(!id)return
+              if(selected.current){notify('已导入到「全部会议」，可稍后打开转写。');return}
+              openMeeting(id)
+              setDialog('audio-import')
+            })} onSetup={()=>navigate('setup')} page={page} meetings={meetings} query={query.trim()} results={search} onOpen={openMeeting} onNew={()=>setDialog('create')}/>}
       </main>
     </div>
     <RecorderBar capture={capture} busy={busy} title={activeTitle??''} onStart={current?()=>setDialog('capture'):undefined}
