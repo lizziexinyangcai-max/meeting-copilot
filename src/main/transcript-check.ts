@@ -1,3 +1,4 @@
+import { captureTestWindow } from './smoke-capture.ts'
 import type { WebContents } from 'electron'
 import type { Store } from './database.ts'
 import { Knowledge } from './knowledge.ts'
@@ -215,7 +216,7 @@ export async function checkTranscript(web:WebContents,store:Store,id:string){
   // Use an image of the isolated test window only. No system screen capture permission.
   const library=new Knowledge(store,()=>false)
   try{
-    const bytes=(await web.capturePage({x:0,y:0,width:230,height:65})).toPNG()
+    const bytes=(await captureTestWindow(web, {x:0,y:0,width:230,height:65})).toPNG()
     await library.import(id,'会议截图验收.png',bytes,'会议截图')
   }finally{library.close()}
   await run(`

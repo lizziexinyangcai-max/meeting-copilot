@@ -1,3 +1,4 @@
+import { captureTestWindow } from './smoke-capture.ts'
 import {recordingContextOptions} from '../shared/capture-policy.ts'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -29,7 +30,7 @@ export async function checkSetup(window:BrowserWindow,dir:string){
     await until(()=>el('.device-panel').textContent.includes(windows?'默认播放设备':'屏幕与系统'),'缺少系统音频说明')
     if(windows)require(report.includes('Windows ')&&!report.includes('macOS'),'Windows 诊断信息错误')
   `)
-  await writeFile(join(dir,'setup.png'),(await web.capturePage()).toPNG())
+  await writeFile(join(dir,'setup.png'),(await captureTestWindow(web)).toPNG())
   await run(`
     const choice=el('.start-provider select')
     choice.value='qwen'
@@ -59,7 +60,7 @@ export async function checkSetup(window:BrowserWindow,dir:string){
     require(el('.provider-sheet:not([hidden]) .billing').host==='platform.deepseek.com','充值目标错误')
     await new Promise(r=>setTimeout(r,220))
   `)
-  await writeFile(join(dir,'plans.png'),(await web.capturePage()).toPNG())
+  await writeFile(join(dir,'plans.png'),(await captureTestWindow(web)).toPNG())
   await run(`
     require(el('.budget-amount').textContent.includes('2.33'),'尽调估算错误')
     require(el('[data-provider=doubao][aria-pressed=true]'),'切回豆包失败')
@@ -107,7 +108,7 @@ export async function checkSetup(window:BrowserWindow,dir:string){
     el('.meeting-budget').scrollIntoView({block:'start'})
     await new Promise(r=>setTimeout(r,250))
   `)
-  await writeFile(join(dir,'aa.png'),(await web.capturePage()).toPNG())
+  await writeFile(join(dir,'aa.png'),(await captureTestWindow(web)).toPNG())
   if(process.argv.includes('--smoke-aa-live')){
     const status=await run(`
       if(!el('.aa-browser'))el('[data-aa-open]').click()
@@ -144,7 +145,7 @@ export async function checkSetup(window:BrowserWindow,dir:string){
     await until(()=>!el('.budget-details'),'收起失败')
     await new Promise(r=>setTimeout(r,180))
   `)
-  await writeFile(join(dir,'providers.png'),(await web.capturePage()).toPNG())
+  await writeFile(join(dir,'providers.png'),(await captureTestWindow(web)).toPNG())
   await run(`
     el('[data-service=asr]').click()
     await until(()=>el('.provider-sheet:not([hidden]) [name=doubao-file-key]'),'语音配置未显示')

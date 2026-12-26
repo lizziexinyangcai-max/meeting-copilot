@@ -51,7 +51,9 @@ function Notes({detail,seek,notify,currentTime,onAttachments,shotRef,settings,re
   const previewCursor=useRef(0)
   const shotCursor=useRef<number|null>(null)
   const position=()=>{
-    const area=input.current
+    // Window activation can lag behind a restored textarea selection on macOS.
+    const active=document.activeElement
+    const area=active instanceof HTMLTextAreaElement && active.matches('.note-body textarea') ? active : input.current
     return area?.isConnected?Number(area.dataset.start)+area.selectionStart:preview?previewCursor.current:latest.current.length
   }
   const focusAt=(offset:number)=>{

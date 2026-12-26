@@ -47,6 +47,8 @@ const windows=process.platform==='win32'
 app.setName('Meeting Copilot')
 if(windows)app.setAppUserModelId('app.meetingcopilot.desktop')
 const smoke = process.argv.find(arg=>arg.startsWith('--smoke-check='))?.slice('--smoke-check='.length)
+// GitHub's virtual Mac display has no accelerated EGL context.
+if (smoke && process.platform === 'darwin' && process.env.GITHUB_ACTIONS === 'true') app.disableHardwareAcceleration()
 const fixture = process.argv.find(arg=>arg.startsWith('--smoke-fixture='))?.slice('--smoke-fixture='.length)
 const checkImport=!!smoke&&!!fixture&&process.argv.includes('--smoke-import')
 const echoFixture = process.argv.find(arg=>arg.startsWith('--smoke-echo='))?.slice('--smoke-echo='.length)

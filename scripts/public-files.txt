@@ -97,6 +97,7 @@ src/main/recording.ts
 src/main/replay.ts
 src/main/secrets.ts
 src/main/setup-check.ts
+src/main/smoke-capture.ts
 src/main/smoke.ts
 src/main/speaker-check.ts
 src/main/speaker-jobs.ts

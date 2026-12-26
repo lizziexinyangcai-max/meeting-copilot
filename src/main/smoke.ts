@@ -1,3 +1,4 @@
+import { captureTestWindow } from './smoke-capture.ts'
 import { checkTranscript } from "./transcript-check.ts"
 import { execFile } from 'node:child_process'
 import { readFile, writeFile } from 'node:fs/promises'
@@ -21,7 +22,7 @@ export async function smokeCheck(window: BrowserWindow, dir: string, store: Stor
     if(!document.querySelector('.library'))throw Error('工作台没有渲染。')
     return {title:document.title, count:meetings.length}
   })()`)
-  await writeFile(join(dir,'library.png'),(await web.capturePage()).toPNG())
+  await writeFile(join(dir,'library.png'),(await captureTestWindow(web)).toPNG())
   if(process.argv.includes('--smoke-offline-import')){
     if(!fixture||initial.count)throw Error('需要空白测试库和测试语音。')
     const prior=store.create({title:'已有会议',type:'其他',company:'',industry:'',startedAt:new Date().toISOString(),
@@ -41,7 +42,7 @@ export async function smokeCheck(window: BrowserWindow, dir: string, store: Stor
     const imported=store.detail(store.list().find(m=>m.id!==prior.meeting.id)!.id)
     if(!imported.sources.includes('import')||imported.segments.length||store.scopes(imported.meeting.id).length)
       throw Error('单独导入未保存或未授权即转写。')
-    await writeFile(join(dir,'import.png'),(await web.capturePage()).toPNG())
+    await writeFile(join(dir,'import.png'),(await captureTestWindow(web)).toPNG())
     return {offlineImport:true,durationMs:imported.meeting.durationMs}
   }
   const id=await run(`(async()=>{
@@ -358,7 +359,7 @@ export async function smokeCheck(window: BrowserWindow, dir: string, store: Stor
     if(initial.count!==0)throw Error('需要隔离的空白资料库。')
     transcript=await checkTranscript(web,store,id)
   }
-  await writeFile(join(dir,'workbench.png'),(await web.capturePage()).toPNG())
+  await writeFile(join(dir,'workbench.png'),(await captureTestWindow(web)).toPNG())
   let echo=null
   if(echoFixture){
     if(initial.count!==0)throw Error('外放测试需要空白测试资料库。')
@@ -443,7 +444,7 @@ export async function smokeCheck(window: BrowserWindow, dir: string, store: Stor
       if(after.asr.hasKey||after.llm.hasKey||'asrFileKey' in after)throw Error('其他凭据状态异常。')
       return {saved:after.hasAsrFileKey,cleared:before.hasAsrFileKey,masked:true}
     })()`)
-    await writeFile(join(dir,'settings.png'),(await web.capturePage()).toPNG())
+    await writeFile(join(dir,'settings.png'),(await captureTestWindow(web)).toPNG())
   }
   return {transcript,fileKeySettings,electron:process.versions.electron,sqlite:true,initial,meetingId:id,playback,microphone,ui,live,translation,word,speakerReport,echo,audioImport,noteSaved:true,pasted,search:true}
 }
