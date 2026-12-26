@@ -2,11 +2,11 @@
 
 面向 Windows 10 / 11 x64（Intel 或 AMD 64 位）。此包尚未进行 Windows 实机录音验收，也没有项目发布者的代码签名。首次试用请用非敏感内容并保留备用录音。请从可信来源获取完整压缩包，遵循设备安全策略，无需管理员权限。
 
-## 下载 v1.6.0
+## 下载 v1.7.0
 
-[安装版 EXE](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.6.0/Meeting-Copilot-1.6.0-Windows-x64-Setup.exe) · [便携版 ZIP](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.6.0/Meeting-Copilot-1.6.0-Windows-x64.zip) · [校验文件](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.6.0/SHA256SUMS.txt)
+[安装版 EXE](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.7.0/Meeting-Copilot-1.7.0-Windows-x64-Setup.exe) · [便携版 ZIP](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.7.0/Meeting-Copilot-1.7.0-Windows-x64.zip) · [校验文件](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.7.0/SHA256SUMS.txt)
 
-已装 v1.5.x 的用户可以在「设置 → 应用更新」检查新版。默认路径安装版确认后会自动安装并重启。若下载超时，请使用上方官方链接。升级到 v1.6.0 后，后续下载支持暂停与续传。
+已装 v1.5.x 或 v1.6.0 的用户可以在「设置 → 应用更新」检查新版。默认路径安装版确认后会自动安装并重启。若下载超时，请使用上方官方链接。v1.6.0 起支持暂停与续传。
 
 首次安装推荐安装版。手动升级时请先退出旧版。双击安装文件，安装到当前用户的本机程序目录。完成后从开始菜单启动。卸载时在「设置 → 应用」中选择 Meeting Copilot，会议资料和凭据仍保留在当前 Windows 账户中。无需编译。便携版请按下方第一步启动。
 
@@ -34,7 +34,7 @@
 
 ## 发布前验收
 
-Windows 工作流在隔离的临时资料库里启动解压后的应用，检查首次使用、设置、录音文件转换和双轨分段。另用正式安装程序验证从 v1.5.1 升级到 v1.6.0、自动重启、图文笔记、独立导入录音和卸载时保留额外文件。自动测试中的合成音频仅用于核对采样、分轨和时间戳。另需在 Windows 10 和 11 上实测麦克风、回环、外放双讲、暂停续录、拔出设备、异常退出恢复、密钥重启读取、截图及 OCR、音色识别、真实授权转写和 AI 纪要。
+Windows 工作流在隔离的临时资料库里启动解压后的应用，检查首次使用、设置、录音文件转换和双轨分段。另用正式安装程序验证从 v1.6.0 升级到 v1.7.0、自动重启、图文笔记、独立导入录音和卸载时保留额外文件。自动测试中的合成音频仅用于核对采样、分轨和时间戳。另需在 Windows 10 和 11 上实测麦克风、回环、外放双讲、暂停续录、拔出设备、异常退出恢复、密钥重启读取、截图及 OCR、音色识别、真实授权转写和 AI 纪要。
 
 同一电脑、同一系统账户覆盖升级，通常会沿用模型、API Key 和偏好设置。不要清理应用数据。密钥框显示「已保存」时请留空。如有异常，请先核对服务商和地址，再到设置重试读取。[反馈升级问题](https://github.com/lizziexinyangcai-max/meeting-copilot/issues/new?title=%5B%E5%8D%87%E7%BA%A7%E5%8F%8D%E9%A6%88%5D+%E9%85%8D%E7%BD%AE%E6%B2%BF%E7%94%A8&body=%E5%85%AC%E5%BC%80%E5%8F%8D%E9%A6%88%EF%BC%8C%E8%AF%B7%E5%8B%BF%E6%8F%90%E4%BA%A4%E5%AF%86%E9%92%A5%E3%80%81%E6%9C%8D%E5%8A%A1%E5%9C%B0%E5%9D%80%E3%80%81%E4%BC%9A%E8%AE%AE%E5%86%85%E5%AE%B9%E6%88%96%E6%9C%AA%E8%84%B1%E6%95%8F%E6%88%AA%E5%9B%BE%E3%80%82%0A%E7%B3%BB%E7%BB%9F%E4%B8%8E%E7%89%88%E6%9C%AC%EF%BC%9A%0A%E6%97%A7%E7%89%88+%E2%86%92+%E6%96%B0%E7%89%88%EF%BC%9A%0A%E5%AE%89%E8%A3%85%E6%96%B9%E5%BC%8F%EF%BC%9A%0A%E6%98%AF%E5%90%A6%E5%90%8C%E4%B8%80%E7%B3%BB%E7%BB%9F%E8%B4%A6%E6%88%B7%EF%BC%9A%0A%E4%BC%9A%E8%AE%AE%E5%88%97%E8%A1%A8%E6%98%AF%E5%90%A6%E4%BB%8D%E5%9C%A8%EF%BC%9A%0A%E8%AE%BE%E7%BD%AE%E9%87%8C%E6%98%BE%E7%A4%BA%E5%B7%B2%E4%BF%9D%E5%AD%98%E3%80%81%E6%9C%AA%E9%85%8D%E7%BD%AE%E6%88%96%E6%8E%88%E6%9D%83%E5%A4%B1%E8%B4%A5%EF%BC%9A%0A%E9%87%8D%E8%AF%95%E5%90%8E%E7%9A%84%E7%BB%93%E6%9E%9C%EF%BC%9A)（公开页面，请勿提交密钥或会议资料）。
 

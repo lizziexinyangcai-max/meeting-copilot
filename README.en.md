@@ -28,13 +28,15 @@ The screenshots show the macOS app with a fictional pitch, notes and sample AI r
 
 ## Download the desktop app
 
-Meeting Copilot now selects transcription hints locally from 28 industry packs using the meeting topic, included materials and recent transcript. Preview the selection before recording or disable it in transcription settings.
+In v1.7.0, type `/` in your notes to insert a list or table. Use Tab to nest items, drag to resize screenshots and jump back to the recording from a paragraph. Markdown is still available.
 
-On v1.5.x, check for updates in Settings. The default Windows installation can update and restart after confirmation. Mac and portable builds require manual replacement. Earlier versions need a manual download. After installing v1.6.0, you can pause and resume future updates.
+Meeting Copilot selects transcription hints locally from 28 industry packs using the meeting topic, included materials and recent transcript. Preview the selection before recording or disable it in transcription settings.
 
-**v1.6.0** · No compiler or Node.js required. In-place upgrades under the same OS account normally retain settings and encrypted keys. Leave saved key fields blank. On macOS 15 or newer, select [Apple silicon](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.6.0/Meeting-Copilot-1.6.0-macOS-arm64.dmg) or [Intel](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.6.0/Meeting-Copilot-1.6.0-macOS-x64.dmg) and drag the app into Applications. On Windows 10/11 x64, use the [per-user installer](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.6.0/Meeting-Copilot-1.6.0-Windows-x64-Setup.exe) or [portable ZIP](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.6.0/Meeting-Copilot-1.6.0-Windows-x64.zip).
+On v1.5.x or v1.6.0, check for updates in Settings. The default Windows installation can update and restart after confirmation. Mac and portable builds require manual replacement. Earlier versions need a manual download. Pause and resume are available from v1.6.0.
 
-The Mac app is ad hoc signed and not notarized. The Windows build has no publisher signature. Check the origin and [SHA-256 hashes](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.6.0/SHA256SUMS.txt) before installing. Public builds use transcription-provider speaker labels. The local speaker model remains optional for source builds.
+**v1.7.0** · No compiler or Node.js required. In-place upgrades under the same OS account normally retain settings and encrypted keys. Leave saved key fields blank. On macOS 15 or newer, select [Apple silicon](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.7.0/Meeting-Copilot-1.7.0-macOS-arm64.dmg) or [Intel](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.7.0/Meeting-Copilot-1.7.0-macOS-x64.dmg) and drag the app into Applications. On Windows 10/11 x64, use the [per-user installer](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.7.0/Meeting-Copilot-1.7.0-Windows-x64-Setup.exe) or [portable ZIP](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.7.0/Meeting-Copilot-1.7.0-Windows-x64.zip).
+
+The Mac app is ad hoc signed and not notarized. The Windows build has no publisher signature. Check the origin and [SHA-256 hashes](https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.7.0/SHA256SUMS.txt) before installing. Public builds use transcription-provider speaker labels. The local speaker model remains optional for source builds.
 
 ## Windows 10/11 x64 preview
 
