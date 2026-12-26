@@ -34,8 +34,14 @@ export async function checkTranscript(web:WebContents,store:Store,id:string){
     await until(()=>feed()?.querySelectorAll('article').length===60&&nearEnd(),'未跟到最新发言')
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
     if(feed().scrollTop<200)throw Error('测试内容不足')
-    feed().scrollTop=130
+    // Trigger a resize in the same frame as scrolling up, before scroll fires.
+    await new Promise(resolve=>requestAnimationFrame(()=>{
+      feed().style.paddingBottom='19px'
+      feed().scrollTop=130
+      resolve()
+    }))
     await until(jump,'向上回看时没有返回入口')
+    if(Math.abs(feed().scrollTop-130)>1)throw Error('布局变化覆盖了用户回看位置')
     return feed().scrollTop
   `)
   append(60)

@@ -48,6 +48,7 @@ export function TranscriptFeed({segments,source,activity,privateMode,hasAudio,se
   const viewport=useRef<HTMLDivElement>(null)
   const content=useRef<HTMLDivElement>(null)
   const following=useRef(true)
+  const aligned=useRef({top:0,count:0})
   const [pausedAt,setPausedAt]=useState<number|null>(null)
   const visible=useMemo(()=>source==='all'?segments:segments.filter(s=>s.source===source),[segments,source])
   const speakers=useMemo(()=>speakerLabels(segments),[segments])
@@ -56,24 +57,32 @@ export function TranscriptFeed({segments,source,activity,privateMode,hasAudio,se
     return track&&(source==='all'||track===source)&&item.delta.trim()
   })
   const unread=pausedAt===null?0:Math.max(0,visible.length-pausedAt)
+  // A scroll gesture changes scrollTop before the browser delivers its scroll
+  // event. Never undo that gesture when a transcript update or resize wins the race.
+  const sync=(count:number)=>{
+    const el=viewport.current
+    if(!following.current||!el||!el.clientHeight)return
+    const bottom=el.scrollHeight-el.clientHeight
+    if(el.scrollTop+4<Math.min(aligned.current.top,bottom)){
+      following.current=false
+      setPausedAt(aligned.current.count)
+      return
+    }
+    el.scrollTop=bottom
+    aligned.current={top:el.scrollTop,count}
+  }
   const resume=()=>{
     following.current=true
     setPausedAt(null)
-    const el=viewport.current
-    if(el)el.scrollTop=el.scrollHeight
+    aligned.current.top=0
+    sync(visible.length)
   }
-  // A delayed scroll event from the previous bottom can precede ResizeObserver.
-  // Align new rows in the commit that inserted them, before that event fires.
-  useLayoutEffect(()=>{
-    const el=viewport.current
-    if(following.current&&el)el.scrollTop=el.scrollHeight
-  },[visible,activity])
+  useLayoutEffect(()=>sync(visible.length),[visible,activity])
   useLayoutEffect(()=>{
     const el=viewport.current!
-    const sync=()=>{if(following.current)el.scrollTop=el.scrollHeight}
     // Changes in partial text, late translations and panel width can all reflow
     // the last line without changing the number of confirmed utterances.
-    const observer=new ResizeObserver(sync)
+    const observer=new ResizeObserver(()=>sync(aligned.current.count))
     observer.observe(el)
     observer.observe(content.current!)
     return ()=>observer.disconnect()
@@ -85,6 +94,7 @@ export function TranscriptFeed({segments,source,activity,privateMode,hasAudio,se
         const el=e.currentTarget
         const atBottom=el.scrollHeight-el.clientHeight-el.scrollTop<=4
         if(following.current===atBottom)return
+        if(atBottom)aligned.current={top:el.scrollTop,count:visible.length}
         following.current=atBottom
         setPausedAt(atBottom?null:visible.length)
       }}>

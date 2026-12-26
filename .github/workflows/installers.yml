@@ -135,5 +135,6 @@ jobs:
           fi
           sha256sum "${files[@]}" > SHA256SUMS.txt
           sha256sum --check SHA256SUMS.txt
+          cat SHA256SUMS.txt
           if [[ "$LOCAL_ARM" != true ]]; then files+=(SHA256SUMS.txt); fi
           gh release create "v$version" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Meeting Copilot $version" --notes "$notes" "${files[@]}"
