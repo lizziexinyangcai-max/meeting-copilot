@@ -64,7 +64,7 @@ function highlight() {
   }
 }
 
-export function Markdown({content,evidence={},seek,plainLinks=false}: {content:string;evidence?:CitationMap;seek:Seek;plainLinks?:boolean}) {
+export function Markdown({content,evidence={},seek,plainLinks=false,onTask}: {content:string;onTask?:(line:number)=>void;evidence?:CitationMap;seek:Seek;plainLinks?:boolean}) {
   const formatted=content
     .replace(/\[\[seg:([a-z\d-]+)\]\]/gi,(_tag,id)=>{
       const item=evidence[id]
@@ -75,7 +75,14 @@ export function Markdown({content,evidence={},seek,plainLinks=false}: {content:s
       return `[${label}](#time/${ms})`
     })
   return <div className="markdown"><ReactMarkdown remarkPlugins={[remarkGfm,highlight]} urlTransform={url=>url.startsWith('#')?url:''}
-    components={{a:({href,children})=>{
+    components={{
+      li:({node,children,...props})=><li {...props} data-task-line={onTask?node?.position?.start.line:undefined}>{children}</li>,
+      input:({checked})=><input type="checkbox" aria-label="完成待办" disabled={!onTask} checked={!!checked}
+        onChange={e=>{
+          const line=Number(e.currentTarget.closest('li')?.dataset.taskLine)
+          if(line>0)onTask?.(line)
+        }}/>,
+      a:({href,children})=>{
       const match=href?.match(/^#(cite|time)\/([a-z\d-]+)$/)
       if(plainLinks||!match)return <span>{children}</span>
       const item=match[1]==='cite'?evidence[match[2]]:undefined

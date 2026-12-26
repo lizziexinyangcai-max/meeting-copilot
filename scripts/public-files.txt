@@ -117,6 +117,8 @@ src/shared/diligence.ts
 src/shared/hotwords.ts
 src/shared/meeting-cost.ts
 src/shared/minutes-view.ts
+src/shared/note-edit.ts
+src/shared/note-timing.ts
 src/shared/provider-catalog.ts
 src/shared/provider-presets.ts
 src/shared/readiness.ts
@@ -136,8 +138,13 @@ src/ui/meeting-budget.css
 src/ui/meeting-budget.tsx
 src/ui/meeting-forms.tsx
 src/ui/models.tsx
+src/ui/note-ai.tsx
+src/ui/note-blocks.ts
+src/ui/note-picture.tsx
 src/ui/player.tsx
 src/ui/provider-settings.tsx
+src/ui/rich-note.css
+src/ui/rich-note.tsx
 src/ui/saved-asr.tsx
 src/ui/setup.tsx
 src/ui/style.css

@@ -329,7 +329,7 @@ function App(){
             </header>
             {detail.warning&&<div className="warning" role="status"><TriangleAlert size={15}/>{detail.warning}</div>}
             <div className="meeting-panes">
-              <Workspace key={current.id} settings={settings} detail={detail} currentTime={capture?.id===current.id?capture.frames/16:position} seek={seek} notify={notify}
+              <Workspace recording={capture?.id===current.id&&capture.phase==='recording'} key={current.id} settings={settings} detail={detail} currentTime={capture?.id===current.id?capture.frames/16:position} seek={seek} notify={notify}
                 tab={workspaceTab} onTab={setWorkspaceTab} activity={activity} generate={showGenerate} version={version} onVersion={setVersion}
                 insightRuntime={insightRuntime} onEnable={enableInsights}
                 onDisable={()=>run(()=>go('insights:disable',current.id))} onRetry={()=>run(()=>go('insights:retry',current.id))} onQuestions={showQuestions}

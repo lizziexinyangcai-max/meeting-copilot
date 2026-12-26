@@ -176,7 +176,7 @@ export function MeetingMaterials({meeting,settings,notify}:{meeting:Meeting;sett
   </div>
 }
 
-export function Screenshots({meeting,settings,notify}:{meeting:Meeting;settings:Settings|null;notify:Notify}){
+export function Screenshots({meeting,settings,notify,onInsert}:{meeting:Meeting;settings:Settings|null;notify:Notify;onInsert:(shot:Material)=>void}){
   const id=meeting.id
   const [shots,setShots]=useState<Material[]>([])
   const [sources,setSources]=useState<{id:string;name:string}[]>()
@@ -215,6 +215,7 @@ export function Screenshots({meeting,settings,notify}:{meeting:Meeting;settings:
         {approval&&model&&<p>将上方完整截图发送给 {model.model}（{model.baseUrl}）。</p>}
       </div>
       <footer className="modal-actions">
+        {preview.image&&<button type="button" disabled={busy} className="button" onClick={()=>onInsert(preview.material)}>插入笔记</button>}
         {!model?<span className="muted">可在任务模型中配置截图分析。</span>:
           <button className="button primary" disabled={busy||meeting.privateMode} onClick={()=>{
             if(!approval){setApproval(true);return}

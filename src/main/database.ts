@@ -70,6 +70,14 @@ export class Store {
       PRAGMA user_version=8;
       COMMIT;
     `)
+    // Optional editor state. Keep the original Markdown readable by older releases.
+    // Older writers also invalidate stale layout before writing the note.
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS note_layout(
+        meeting_id TEXT PRIMARY KEY REFERENCES meetings(id) ON DELETE CASCADE, data TEXT NOT NULL);
+      CREATE TRIGGER IF NOT EXISTS invalidate_note_layout AFTER UPDATE OF note ON meetings
+        BEGIN DELETE FROM note_layout WHERE meeting_id=NEW.id; END;
+    `)
   }
   transaction<T>(fn: () => T): T {
     this.db.exec('BEGIN IMMEDIATE')
@@ -133,6 +141,7 @@ export class Store {
     const found = this.db.prepare('SELECT DISTINCT source FROM audio WHERE meeting_id=?').all(id)
     return {
       meeting, notes:row.note, warning:row.warning,
+      noteLayout:(this.db.prepare('SELECT data FROM note_layout WHERE meeting_id=?').get(id) as DataRow|undefined)?.data,
       materialCount:Number(this.db.prepare('SELECT COUNT(*) AS n FROM materials WHERE meeting_id=?').get(id)?.n??0),
       segments:this.segments(id),
       insights:this.insights(id),
@@ -147,9 +156,11 @@ export class Store {
       this.db.prepare('DELETE FROM meetings WHERE id=?').run(id)
     })
   }
-  note(id: string, text: string) {
+  note(id: string, text: string,layout?:string) {
+    if(layout!==undefined&&(typeof layout!=='string'||JSON.parse(layout)?.type!=='doc'))throw Error('无法保存文档结构。')
     this.transaction(() => {
       this.db.prepare('UPDATE meetings SET note=? WHERE id=?').run(text,id)
+      if(layout)this.db.prepare('INSERT INTO note_layout(meeting_id,data) VALUES(?,?)').run(id,layout)
       this.touch(id)
     })
   }

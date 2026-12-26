@@ -2,11 +2,14 @@ import { minutesView } from '../shared/minutes-view'
 import { Hotwords } from './vocabulary'
 import { Agenda,chatTarget } from './agenda'
 import { useSavedAsr } from './saved-asr'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AlignLeft, AudioLines, Bold, Check, ChevronDown, Clock3, Code2, FileText, Highlighter, List, ListChecks, MessageCircle, Quote, Send, Sparkles, Table2, TextCursorInput } from 'lucide-react'
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
+import { AlignLeft, AudioLines, Bold, Check, ChevronDown, Clock3, Code2, FileText, Highlighter, List, ListOrdered, ListChecks, IndentIncrease, IndentDecrease, Paperclip, ScanLine, MessageCircle, Quote, Send, Sparkles, Table2, TextCursorInput } from 'lucide-react'
 import type { DocMode, GeneratedDocument, InsightRuntime, Material, MeetingDetail, Segment, Settings, Source, Template, TranslationRuntime } from '../shared/types'
 import { reviewSections, visibleQuestions } from '../shared/diligence'
 import { TranscriptFeed } from './transcript-feed'
+import { NotePicture } from './note-picture'
+import { RichNote, type RichHandle } from './rich-note'
+import { editNoteLines, inlineNote, type NoteEdit, type LineAction } from '../shared/note-edit'
 import { noteImage, noteSections, transcriptText } from '../shared/transcript'
 import { DiligenceQuestions, LiveSummary } from './live-insights'
 import { FeishuPublish } from './feishu'
@@ -17,45 +20,39 @@ import { clock, Empty, errorText, go, Markdown, Modal, sourceName, type Notify, 
 type Activity = Record<string,{message:string;delta:string}>
 interface SharedProps { detail:MeetingDetail;seek:Seek;notify:Notify }
 
-function NotePicture({item,meeting,onOpen,onRemove}:{item?:Material;meeting:string;onOpen:(p:Preview)=>void;onRemove?:()=>void}){
-  const [picture,setPicture]=useState<Preview>()
-  const [failed,setFailed]=useState(false)
-  const imageId=item?.id
-  useEffect(()=>{
-    let active=true
-    setPicture(undefined);setFailed(false)
-    if(imageId)void go('materials:open',imageId,meeting).then(value=>{
-      if(active&&value.material.meetingId===meeting&&value.image)setPicture(value)
-      else if(active)setFailed(true)
-    }).catch(()=>{if(active)setFailed(true)})
-    return()=>{active=false}
-  },[meeting,imageId,item?.version])
-  return <figure className="note-picture">
-    {picture?<button type="button" className="note-zoom" title="点击放大" onClick={()=>onOpen(picture)}>
-      <img loading="lazy" src={picture.image} alt={picture.material.name}/>
-    </button>:<span className="muted">{failed?'图片无法读取':item?'正在加载图片…':'图片暂不可用'}</span>}
-    {onRemove&&<button className="button compact note-remove" title="保留会议材料中的原图" onClick={onRemove}>移出笔记</button>}
-  </figure>
-}
-
-function Notes({detail,seek,notify,currentTime,onAttachments}:SharedProps & {currentTime:number;onAttachments?:()=>void}) {
+type InsertShot=(shot:Material)=>void
+function Notes({detail,seek,notify,currentTime,onAttachments,shotRef,settings,recording}:SharedProps & {
+  settings:Settings|null;recording:boolean;currentTime:number;onAttachments?:()=>void;shotRef:React.RefObject<InsertShot|null>
+}) {
   const id=detail.meeting.id
-  const storageKey='note-recovery:'+id
-  const [text,setText]=useState(()=>localStorage.getItem(storageKey)??detail.notes)
-  const [saved,setSaved]=useState(text===detail.notes)
+  const storageKey='note-draft:v2:'+id
+  const oldKey='note-recovery:'+id
+  const [initialDraft]=useState<{text:string;layout?:string}>(()=>{
+    const raw=localStorage.getItem(storageKey)
+    if(raw)return JSON.parse(raw)
+    const legacy=localStorage.getItem(oldKey)
+    return legacy===null?{text:detail.notes,layout:detail.noteLayout}:{text:legacy}
+  })
+  const [text,setText]=useState(initialDraft.text)
+  const layout=useRef(initialDraft.layout)
+  const [saved,setSaved]=useState(text===detail.notes&&layout.current===detail.noteLayout)
+  const [rich,setRich]=useState(true)
+  const richRef=useRef<RichHandle|null>(null)
   const [preview,setPreview]=useState(false)
   const [attachments,setAttachments]=useState<Material[]>([])
   const [filePreview,setFilePreview]=useState<Preview>()
   const [importing,setImporting]=useState(false)
   const fileInput=useRef<HTMLInputElement>(null)
-  const loadAttachments=useCallback(async()=>setAttachments((await go('materials:list',id)).filter(item=>item.path==='Notes')),[id])
+  const loadAttachments=useCallback(async()=>setAttachments((await go('materials:list',id)).filter(item=>item.path==='Notes'||item.path==='会议截图')),[id])
   useEffect(()=>{if(!browserEdition)void loadAttachments().catch(error=>notify(errorText(error),true))},[loadAttachments,notify,detail.materialCount])
   const input=useRef<HTMLTextAreaElement|null>(null)
   const sections=useMemo(()=>noteSections(text),[text])
   const inNote=new Set(sections.map(block=>block.image))
+  const previewCursor=useRef(0)
+  const shotCursor=useRef<number|null>(null)
   const position=()=>{
     const area=input.current
-    return area?.isConnected?Number(area.dataset.start)+area.selectionStart:latest.current.length
+    return area?.isConnected?Number(area.dataset.start)+area.selectionStart:preview?previewCursor.current:latest.current.length
   }
   const focusAt=(offset:number)=>{
     requestAnimationFrame(()=>{
@@ -67,11 +64,19 @@ function Notes({detail,seek,notify,currentTime,onAttachments}:SharedProps & {cur
     })
   }
   const insertImage=(image:string,at:number)=>{
+    if(richRef.current){richRef.current.image(image);return at}
+    setPreview(false)
     const mark=noteImage(image)
     change(latest.current.slice(0,at)+mark+latest.current.slice(at))
     focusAt(at+mark.length)
     return at+mark.length
   }
+  useImperativeHandle(shotRef,()=>shot=>{
+    if(shot.meetingId!==id||shot.path!=='会议截图')return
+    setAttachments(items=>[shot,...items.filter(item=>item.id!==shot.id)])
+    insertImage(shot.id,shotCursor.current??position())
+    shotCursor.current=null
+  })
   const addFiles=async(files:File[])=>{
     let at=position()
     const initial=latest.current
@@ -98,94 +103,152 @@ function Notes({detail,seek,notify,currentTime,onAttachments}:SharedProps & {cur
   const timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined)
   const queued=useRef<Promise<unknown>>(Promise.resolve())
   const mounted=useRef(true)
+  const pending=useRef<{text:string;layout?:string}|null>(localStorage.getItem(storageKey)!==null||localStorage.getItem(oldKey)!==null?initialDraft:null)
   const flush=useCallback(()=>{
     clearTimeout(timer.current);timer.current=undefined
-    const value=localStorage.getItem(storageKey)
-    if(value===null)return
+    const draft=pending.current
+    if(!draft)return
     queued.current=queued.current.catch(()=>{}).then(async()=>{
-      await go('note:save',id,value)
-      if(localStorage.getItem(storageKey)===value)localStorage.removeItem(storageKey)
-      if(mounted.current&&latest.current===value)setSaved(true)
+      if(pending.current!==draft)return
+      if(draft.layout)await go('note:save',id,draft.text,draft.layout)
+      else await go('note:save',id,draft.text)
+      if(pending.current!==draft)return
+      pending.current=null
+      if(localStorage.getItem(storageKey)===JSON.stringify(draft))localStorage.removeItem(storageKey)
+      localStorage.removeItem(oldKey)
+      if(mounted.current)setSaved(true)
     }).catch(error=>notify(errorText(error),true))
-  },[id,storageKey,notify])
+  },[id,storageKey,oldKey,notify])
   useEffect(()=>{
     mounted.current=true
-    if(localStorage.getItem(storageKey)!==null)flush()
+    flush()
     window.addEventListener('beforeunload',flush)
     return()=>{mounted.current=false;flush();window.removeEventListener('beforeunload',flush)}
-  },[flush,storageKey])
-  const change=(value:string)=>{
-    latest.current=value
+  },[flush])
+  const change=(value:string,doc?:string)=>{
+    latest.current=value;layout.current=doc
     setText(value);setSaved(false)
-    localStorage.setItem(storageKey,value)
+    pending.current={text:value,layout:doc}
+    try{localStorage.setItem(storageKey,JSON.stringify(pending.current))}
+    catch{localStorage.removeItem(storageKey);flush();return}
     clearTimeout(timer.current)
     timer.current=setTimeout(flush,400)
   }
-  const format=(left:string,right='',example='')=>{
-    const area=input.current?.isConnected?input.current:document.querySelector<HTMLTextAreaElement>('.note-body textarea')
-    if(!area)return
-    const start=area.selectionStart,end=area.selectionEnd
-    const selection=area.value.slice(start,end)||example
-    area.focus()
-    if(!document.execCommand('insertText',false,left+selection+right)){
-      area.setRangeText(left+selection+right,start,end,'end')
-      const block=sections.find(item=>item.start===Number(area.dataset.start))!
-      change(text.slice(0,block.start)+area.value+text.slice(block.start+block.text.length))
+  const activeArea=()=>input.current?.isConnected?input.current:document.querySelector<HTMLTextAreaElement>('.note-body textarea')
+  const apply=(area:HTMLTextAreaElement,edit:NoteEdit)=>{
+    const {from,to,insert,start,end}=edit
+    const base=Number(area.dataset.start)
+    const old=area.value
+    area.focus({preventScroll:true})
+    area.setSelectionRange(from,to)
+    // Use the native editing transaction so keyboard undo also works after toolbar actions.
+    if(!document.execCommand(insert?'insertText':'delete',false,insert)){
+      area.setRangeText(insert,from,to,'end')
+      change(latest.current.slice(0,base)+area.value+latest.current.slice(base+old.length))
     }
+    area.setSelectionRange(start,end)
+  }
+  const line=(action:LineAction)=>{
+    const area=activeArea()
+    if(!area)return false
+    const edit=editNoteLines(area.value,area.selectionStart,area.selectionEnd,action)
+    if(!edit)return false
+    apply(area,edit)
+    return true
+  }
+  const inline=(mark:string)=>{
+    const area=activeArea()
+    if(area)apply(area,inlineNote(area.value,area.selectionStart,area.selectionEnd,mark))
+  }
+  const insert=(value:string,cursor=value.length)=>{
+    const area=activeArea()
+    if(!area)return
+    const pos=area.selectionStart+cursor
+    apply(area,{from:area.selectionStart,to:area.selectionEnd,insert:value,start:pos,end:pos})
   }
   const tools=[
-    {label:'标题',Icon:TextCursorInput,run:()=>format('## ','','标题')},
-    {label:'加粗',Icon:Bold,run:()=>format('**','**','文字')},
-    {label:'高亮',Icon:Highlighter,run:()=>format('==','==','重点')},
-    {label:'列表',Icon:List,run:()=>format('- ','','条目')},
-    {label:'待办',Icon:ListChecks,run:()=>format('- [ ] ','','事项')},
-    {label:'引用',Icon:Quote,run:()=>format('> ','','引文')},
-    {label:'代码',Icon:Code2,run:()=>format('`','`','代码')},
-    {label:'表格',Icon:Table2,run:()=>format('\n| 字段 | 内容 |\n| --- | --- |\n|  |  |\n')},
-    {label:'插入时间标记',Icon:Clock3,run:()=>format('['+clock(currentTime)+'] ')},
+    {label:'标题',Icon:TextCursorInput,run:()=>line('heading')},
+    {label:'加粗',Icon:Bold,run:()=>inline('**')},
+    {label:'高亮',Icon:Highlighter,run:()=>inline('==')},
+    {label:'无序列表',Icon:List,run:()=>line('bullet')},
+    {label:'有序列表',Icon:ListOrdered,run:()=>line('ordered')},
+    {label:'待办',Icon:ListChecks,run:()=>line('todo')},
+    {label:'减少缩进',Icon:IndentDecrease,run:()=>line('outdent')},
+    {label:'增加缩进',Icon:IndentIncrease,run:()=>line('indent')},
+    {label:'引用',Icon:Quote,run:()=>line('quote')},
+    {label:'代码',Icon:Code2,run:()=>inline('`')},
+    {label:'表格',Icon:Table2,run:()=>insert('\n|  |  |\n| --- | --- |\n|  |  |\n',3)},
+    {label:'插入时间标记',Icon:Clock3,run:()=>insert('['+clock(currentTime)+'] ')},
   ]
-  return <div className="notes">
-    <div className="work-title"><div><h2>我的笔记</h2><span><Check size={13}/>{saved?'已保存到本机':'正在保存…'}</span></div>
-      <div className="switch"><button className={!preview?'on':''} onClick={()=>setPreview(false)}>编辑</button><button className={preview?'on':''} onClick={()=>{flush();setPreview(true)}}>预览</button></div></div>
-    <div className="notepad" onDragOver={e=>{if(!browserEdition&&e.dataTransfer.types.includes('Files'))e.preventDefault()}}
-      onDrop={e=>{if(browserEdition||!e.dataTransfer.files.length)return;e.preventDefault();if(!importing)void addFiles([...e.dataTransfer.files])}}>
-      <div className="format-bar">{tools.map(({label,Icon,run})=><button key={label} className="icon" aria-label={label} title={label} disabled={preview}
-        onMouseDown={e=>e.preventDefault()} onClick={run}><Icon size={16}/></button>)}
-        <span>Markdown</span></div>
-      {!browserEdition&&<div className="notes-attachments">
-        <button className="button compact" onClick={()=>fileInput.current?.click()} disabled={importing}>{importing?'正在解析…':'添加幻灯片、PDF 或图片'}</button>
+  const paste=(data:DataTransfer)=>{
+    if(browserEdition)return false
+    const files=[...data.files]
+    if(!files.length&&/PowerPoint|mso-presentation|schemas-microsoft-com:office:powerpoint/i.test(data.getData('text/html'))){
+      const slide=data.getData('text/plain').trim()
+      if(slide)files.push(new File([slide],'粘贴的幻灯片文字.txt'))
+    }
+    if(!files.length)return false
+    if(!importing)void addFiles(files)
+    return true
+  }
+  const attachmentBar=!browserEdition&&<div className="notes-attachments">
+        <button className="button compact note-file" title="添加图片、PDF 或幻灯片" onClick={()=>fileInput.current?.click()} disabled={importing}><Paperclip size={14}/>{importing?'正在解析…':'图片与附件'}</button>
         <input ref={fileInput} hidden type="file" multiple accept=".pptx,.png,.jpg,.jpeg,.pdf" disabled={importing}
           onChange={e=>{const files=[...e.currentTarget.files??[]];e.currentTarget.value='';if(files.length)void addFiles(files)}}/>
-        {onAttachments&&<button className="button compact" onClick={onAttachments}>截图记录</button>}
-        {attachments.filter(item=>!inNote.has(item.id)).map(item=>['png','jpg','jpeg'].includes(item.type)
+        {onAttachments&&<button className="button compact note-file" onClick={()=>{shotCursor.current=position();onAttachments()}}><ScanLine size={14}/>截图记录</button>}
+        {attachments.filter(item=>item.path==='Notes'&&!inNote.has(item.id)).map(item=>['png','jpg','jpeg'].includes(item.type)
           ?<button className="button compact" key={item.id} onClick={()=>insertImage(item.id,position())}>插入图片 · {item.name}</button>
           :<button className="button compact" key={item.id} onClick={()=>void go('materials:open',item.id,id).then(setFilePreview).catch(error=>notify(errorText(error),true))}>
           {item.name}{item.error?' · 解析失败':''}</button>)}
-        {!!attachments.length&&!detail.meeting.privateMode&&<small className="notes-sharing muted">在「核心摘要」授权后可使用附件内容。</small>}
+        {attachments.some(item=>item.path==='Notes')&&!detail.meeting.privateMode&&<small className="notes-sharing muted">在「核心摘要」授权后可使用附件内容。</small>}
+      </div>
+  return <div className="notes">
+    <div className="work-title"><div><h2>我的笔记</h2><span><Check size={13}/>{saved?'已保存到本机':'正在保存…'}</span></div>
+      <div className="switch">
+        <button className={rich?'on':''} onClick={()=>{flush();setPreview(false);setRich(true)}}>文档</button>
+        <button className={!rich&&!preview?'on':''} onClick={()=>{flush();setRich(false);if(preview){setPreview(false);focusAt(previewCursor.current)}}}>Markdown</button>
+        <button className={preview?'on':''} onClick={()=>{previewCursor.current=position();flush();setRich(false);setPreview(true)}}>预览</button>
+      </div></div>
+    <div className="notepad" onDragOver={e=>{if(!browserEdition&&e.dataTransfer.types.includes('Files'))e.preventDefault()}}
+      onDrop={e=>{if(browserEdition||!e.dataTransfer.files.length)return;e.preventDefault();if(!importing)void addFiles([...e.dataTransfer.files])}}>
+      {rich?<RichNote ref={richRef} id={id} source={text} layout={layout.current} time={currentTime} recording={recording}
+        seek={seek} target={chatTarget(settings)} privateMode={detail.meeting.privateMode} attachments={attachmentBar}
+        onOpen={setFilePreview} onChange={change} onBlur={flush} paste={paste}
+        onError={reason=>{setRich(false);notify('已切回 Markdown，原文保留。'+reason,true)}}/>:<>
+      {!preview&&<div className="format-bar" role="group" aria-label="笔记格式">{tools.map(({label,Icon,run})=><button key={label} className="icon" aria-label={label} title={label==='增加缩进'?'增加缩进 (Tab)':label==='减少缩进'?'减少缩进 (Shift + Tab)':label==='待办'?'待办 (⌘ / Ctrl + Enter 切换完成状态)':label}
+        onMouseDown={e=>e.preventDefault()} onClick={run}><Icon size={16}/></button>)}
       </div>}
+      {attachmentBar}
       <div className={'note-body'+(preview?' note-preview':'')}>
       {preview&&!text&&<Empty icon={<AlignLeft/>} title="还没有笔记"/>}
       {sections.map((block,index)=>{
         const end=block.start+block.text.length
         const image=block.image
         return <div className="note-block" key={index}>
-        {preview?(block.text&&<Markdown content={block.text} seek={seek}/>)
+        {preview?(block.text&&<Markdown content={block.text} seek={seek} onTask={lineNumber=>{
+          // Resolve the line in the original block, not in rendered text or rewritten time links.
+          const rows=block.text.split('\n')
+          const row=rows[lineNumber-1]
+          if(!row)return
+          const edit=editNoteLines(row,0,0,'check')
+          if(!edit)return
+          rows[lineNumber-1]=edit.insert
+          change(text.slice(0,block.start)+rows.join('\n')+text.slice(end))
+        }}/>)
         :<textarea data-start={block.start} rows={1} aria-label={index?'图片后的笔记 '+index:'我的笔记 Markdown'} value={block.text}
           spellCheck={false} onFocus={e=>{input.current=e.currentTarget}}
           onChange={e=>change(text.slice(0,block.start)+e.target.value+text.slice(end))} onBlur={flush}
-        onPaste={e=>{
-          if(browserEdition)return
-          input.current=e.currentTarget
-          const files=[...e.clipboardData.files]
-          if(!files.length&&/PowerPoint|mso-presentation|schemas-microsoft-com:office:powerpoint/i.test(e.clipboardData.getData('text/html'))){
-            const slide=e.clipboardData.getData('text/plain').trim()
-            if(slide)files.push(new File([slide],'粘贴的幻灯片文字.txt'))
-          }
-          if(files.length){e.preventDefault();if(!importing)void addFiles(files)}
-        }}
+        onPaste={e=>{input.current=e.currentTarget;if(paste(e.clipboardData))e.preventDefault()}}
         onKeyDown={e=>{
-          if(e.nativeEvent.isComposing)return
-          if((e.metaKey||e.ctrlKey)&&e.key==='b'){e.preventDefault();format('**','**','文字');return}
+          if(e.nativeEvent.isComposing||e.nativeEvent.keyCode===229||e.altKey)return
+          if(e.metaKey||e.ctrlKey){
+            if(!e.shiftKey&&e.key.toLowerCase()==='b'){e.preventDefault();inline('**')}
+            if(!e.shiftKey&&e.key==='Enter'&&line('check'))e.preventDefault()
+            return
+          }
+          if(e.key==='Tab'&&line(e.shiftKey?'outdent':'indent')){e.preventDefault();return}
+          if(!e.shiftKey&&e.key==='Enter'&&line('enter')){e.preventDefault();return}
+          if(!e.shiftKey&&e.key==='Backspace'&&line('backspace')){e.preventDefault();return}
           const area=e.currentTarget
           if(e.shiftKey||area.selectionStart!==area.selectionEnd)return
           if(e.key==='ArrowLeft'&&index&&area.selectionStart===0){
@@ -199,10 +262,13 @@ function Notes({detail,seek,notify,currentTime,onAttachments}:SharedProps & {cur
         }}
         placeholder={index||text?'':browserEdition?'记录会议中的关键数据、判断和待追问的问题。':'记录要点、粘贴图片，或把文件拖到这里。'}/>}
         {image&&<NotePicture key={image} item={attachments.find(item=>item.id===image)} meeting={id} onOpen={setFilePreview}
-          onRemove={preview?undefined:()=>{change(text.slice(0,end)+text.slice(end+noteImage(image).length));focusAt(end)}}/>}
+          width={block.width}
+          onResize={preview?undefined:width=>change(text.slice(0,end)+noteImage(image,width)+text.slice(sections[index+1].start))}
+          onRemove={preview?undefined:()=>{change(text.slice(0,end)+text.slice(sections[index+1].start));focusAt(end)}}/>}
       </div>})}
       </div>
-      <footer><span><span className="local-dot"/>本地自动保存</span><span>{sections.reduce((sum,part)=>sum+[...part.text].length,0).toLocaleString()} 字符</span></footer>
+      </>}
+      <footer><span><span className="local-dot"/>{recording&&rich?'录音中 · 自动标记段落':'本地自动保存'}</span>{!preview&&<span className="note-hint">{rich?'/ 快捷插入 · 拖动左侧手柄排序':'Tab 缩进 · Shift + Tab 退级'}</span>}<span>{sections.reduce((sum,part)=>sum+[...part.text].length,0).toLocaleString()} 字符</span></footer>
     </div>
     {filePreview&&<PreviewDialog preview={filePreview} onClose={()=>setFilePreview(undefined)}/>}
   </div>
@@ -271,11 +337,12 @@ function Documents({detail,seek,notify,summary,generate,activity,version,onVersi
   </div>
 }
 
-export function Workspace({settings,detail,seek,notify,tab,onTab,generate,currentTime,activity,version,onVersion,insightRuntime,onEnable,onDisable,onRetry,onQuestions,onImport}:SharedProps&{
-  settings:Settings|null;tab:string;onTab:(tab:string)=>void;generate:(mode:DocMode)=>void;currentTime:number;activity:Activity;version:string;onVersion:(id:string)=>void
+export function Workspace({recording,settings,detail,seek,notify,tab,onTab,generate,currentTime,activity,version,onVersion,insightRuntime,onEnable,onDisable,onRetry,onQuestions,onImport}:SharedProps&{
+  recording:boolean;settings:Settings|null;tab:string;onTab:(tab:string)=>void;generate:(mode:DocMode)=>void;currentTime:number;activity:Activity;version:string;onVersion:(id:string)=>void
   insightRuntime:InsightRuntime;onEnable:(token?:string)=>Promise<void>;onDisable:()=>Promise<void>;onRetry:()=>Promise<void>;onQuestions:()=>void
   onImport?:()=>void
 }) {
+  const shotRef=useRef<InsertShot|null>(null)
   const tabItems=[['notes','会议笔记'],['summary','核心摘要'],['doc','完整纪要'],['checks','待核实事项'],
     ...browserEdition?[]:[['data','结构化数据'],['materials','会议材料']]]
   const latest=detail.documents.find(item=>item.mode!=='summary')??detail.documents[0]
@@ -303,10 +370,10 @@ export function Workspace({settings,detail,seek,notify,tab,onTab,generate,curren
     <div className="tabs" role="tablist">{tabItems.map(([id,label])=><button role="tab" aria-selected={tab===id||id==='notes'&&tab==='screenshots'} key={id} onClick={()=>onTab(id)}>{label}</button>)}</div>
     <div className="workspace-scroll" role="tabpanel">
       <div className="note-only" hidden={tab!=='notes'}>
-        <Notes key={detail.meeting.id} detail={detail} seek={seek} notify={notify} currentTime={currentTime} onAttachments={()=>onTab('screenshots')}/>
+        <Notes recording={recording} settings={settings} shotRef={shotRef} key={detail.meeting.id} detail={detail} seek={seek} notify={notify} currentTime={currentTime} onAttachments={()=>onTab('screenshots')}/>
       </div>
       {tab==='screenshots'&&!browserEdition&&<><button className="button compact notes-return" onClick={()=>onTab('notes')}>返回笔记</button>
-        <Screenshots meeting={detail.meeting} settings={settings} notify={notify}/></>}
+        <Screenshots onInsert={shot=>{shotRef.current?.(shot);onTab('notes')}} meeting={detail.meeting} settings={settings} notify={notify}/></>}
       {tab==='summary'&&summary}
       {(tab==='data'||tab==='checks')&&analysis}
       {tab==='materials'&&!browserEdition&&<MeetingMaterials key={detail.meeting.id} meeting={detail.meeting} settings={settings} notify={notify}/>}

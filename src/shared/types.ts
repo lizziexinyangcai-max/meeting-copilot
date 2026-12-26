@@ -96,6 +96,7 @@ export interface ChatMessage {
 export interface MeetingDetail {
   meeting: Meeting
   notes: string
+  noteLayout?:string
   segments: Segment[]
   insights: LiveInsights
   documents: GeneratedDocument[]
@@ -119,7 +120,8 @@ export interface Commands extends DesktopMaterialCommands, AgentPolicyCommands, 
   'meeting:update': { a: [string, Partial<MeetingFields & Pick<Meeting, 'starred' | 'archived' | 'status'>>]; r: Meeting }
   'meeting:delete': { a: [string]; r: void }
   'meeting:search': { a: [string]; r: SearchResult[] }
-  'note:save': { a: [string, string]; r: void }
+  'ai:note': {a:[string,string,boolean,ModelDestination,'polish'|'outline'|'explain'];r:string}
+  'note:save': { a: [string, string,string?]; r: void }
   'segment:edit': { a: [string, string, string | null, boolean, string?]; r: void }
   'insights:status': { a: [string]; r: InsightRuntime }
   'insights:enable': { a: [string, boolean, ModelDestination?, string?]; r: InsightRuntime }

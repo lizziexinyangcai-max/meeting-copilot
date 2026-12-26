@@ -20,7 +20,7 @@ import { isSource, parseRange, recoverAudio, safeId, totalFrames, wavRange, expo
 import { Recording } from './recording.ts'
 import { AsrJobs } from './asr.ts'
 import { expansionSuggestions } from '../shared/diligence.ts'
-import { ask, standalone, citationsFor, evidenceFor, generate } from './ai.ts'
+import { ask, editExcerpt, standalone, citationsFor, evidenceFor, generate } from './ai.ts'
 import { CompatibleAsr, CompatibleLlm, validateAsrEndpoint, validateBaseUrl } from './providers.ts'
 import { exportText, writeMinutesWord } from './exports.ts'
 import { DoubaoFileAsr, savedAudioProvider } from './doubao-file.ts'
@@ -512,7 +512,7 @@ async function initialize() {
       } finally {filesBusy=false}
     },
     'meeting:search':query=>store.search(query),
-    'note:save':(id,text)=>{if(typeof text!=='string')throw Error('笔记内容无效。');store.note(id,text);changed(id)},
+    'note:save':(id,text,layout)=>{if(typeof text!=='string')throw Error('笔记内容无效。');store.note(id,text,layout);changed(id)},
     'segment:edit':(id,segment,text,starred,who)=>{store.editSegment(id,segment,text,starred,who);changed(id)},
     'insights:status': id=>{store.get(id);return insights.status(id)},
     'insights:enable':(id,allowed,destination,token)=>startAgent(id,allowed,destination,policies.read('meeting',id).effective.cadence==='manual',token),
@@ -686,6 +686,11 @@ async function initialize() {
       const document=store.addDocument(id,{...result,mode,model:destination.model,templateId,wordLayout:template.wordLayout})
       if(!['recording','paused','processing'].includes(store.get(id).status))store.update(id,{status:'done'})
       return document
+    }),
+    'ai:note':(id,text,allowed,target,action)=>modelTask(id,allowed,'note',async signal=>{
+      const provider=await standaloneModel(id,target)
+      consent(id,allowed)
+      return editExcerpt(provider,text,action,signal)
     }),
     'ai:expand':(id,text,allowed,target)=>modelTask(id,allowed,'expand',async signal=>{
       const provider=await standaloneModel(id,target)

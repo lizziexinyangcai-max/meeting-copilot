@@ -90,10 +90,21 @@ test('通用知识和扩展问题通过兼容接口发送，隔离会议上下�
   assert.doesNotMatch(calls[1]+calls[2],/非会议问题/)
   assert.match(calls[2],/唯一的会议原文/)
   assert.deepEqual(store.detail(id).chats.map(x=>!!x.general),[true,true,false,false])
+  const note=(yes=true,destination=target,action='polish')=>service.invoke('ai:note',[id,'仅选中的数据 12%',yes,destination,action],'local')
+  await assert.rejects(note(false))
+  await assert.rejects(note(true,{...target,model:'stale'}))
+  await assert.rejects(note(true,target,'other'))
+  for(const action of ['polish','outline','explain'])assert.equal(await note(true,target,action),'合同期限有多长？')
+  for(const call of calls.slice(3)){
+    assert.equal(JSON.parse(call).messages.at(-1).content,'仅选中的数据 12%')
+    assert.doesNotMatch(call,/唯一的会议原文|仅限测试的标题|非会议问题/)
+  }
+  assert.equal(store.detail(id).chats.length,4)
   store.update(id,{privateMode:true})
+  await assert.rejects(note())
   await assert.rejects(invoke('ai:general','no'))
   await assert.rejects(invoke('ai:expand','no'))
-  assert.equal(calls.length,3)
+  assert.equal(calls.length,6)
 })
 
 test('更新检查只认正式版本，按系统选择官方文件，不采用外部下载地址',async()=>{
@@ -212,4 +223,88 @@ test('图片笔记按光标顺序还原，传给模型的笔记文本不含本�
   for(const part of parts)assert.equal(text.slice(part.start,part.start+part.text.length),part.text)
   assert.doesNotMatch(plainNotes(text),/mc-note|840ad147|2e47ee76/)
   assert.equal(noteSections('![笔记图片](mc-note:../secret)').length,1)
+})
+
+import {editNoteLines,inlineNote,type LineAction} from '../src/shared/note-edit.ts'
+function noteAction(text:string,action:LineAction,start=text.length,end=start){
+  const edit=editNoteLines(text,start,end,action)
+  return edit?{text:text.slice(0,edit.from)+edit.insert+text.slice(edit.to),start:edit.start,end:edit.end}:undefined
+}
+test('笔记不填示例文字，当前行切换格式，多行选区不改变下一行',()=>{
+  assert.deepEqual(noteAction('','bullet'),{text:'- ',start:2,end:2})
+  assert.equal(noteAction('','todo')?.text,'- [ ] ')
+  assert.equal(noteAction('回款','bullet',1)?.text,'- 回款')
+  assert.equal(noteAction('- 回款','bullet')?.text,'回款')
+  assert.equal(noteAction('- 回款','todo')?.text,'- [ ] 回款')
+  assert.deepEqual(noteAction('甲\n乙\n丙','ordered',0,4),{text:'1. 甲\n2. 乙\n丙',start:0,end:9})
+  assert.equal(noteAction('甲\n乙','heading',0,3)?.text,'## 甲\n## 乙')
+  assert.deepEqual(inlineNote('',0,0,'**'),{from:0,to:0,insert:'****',start:2,end:2})
+  assert.equal(inlineNote('**甲**',2,3,'**').insert,'甲')
+})
+test('列表支持多行分层、自动续写、空项退级和中文行中拆分',()=>{
+  assert.deepEqual(noteAction('- 甲','indent'),{text:'  - 甲',start:5,end:5})
+  assert.equal(noteAction('- 甲\n- 乙','indent',0,7)?.text,'  - 甲\n  - 乙')
+  assert.equal(noteAction('  - 甲\n  - 乙','outdent',0,11)?.text,'- 甲\n- 乙')
+  assert.equal(noteAction('  - 甲乙','enter',5)?.text,'  - 甲\n  - 乙')
+  assert.equal(noteAction('  - ','enter')?.text,'- ')
+  assert.equal(noteAction('- ','enter')?.text,'')
+  assert.equal(noteAction('- 甲','backspace',2)?.text,'甲')
+  assert.equal(noteAction('1. 甲\n2. 乙','indent')?.text,'1. 甲\n   1. 乙')
+  assert.equal(noteAction('3. 甲\n   1. 乙\n   2. ','enter')?.text,'3. 甲\n   1. 乙\n4. ')
+  assert.equal(noteAction('9. 甲','enter')?.text,'9. 甲\n10. ')
+  assert.equal(noteAction('  - [x] 甲','enter')?.text,'  - [x] 甲\n  - [ ] ')
+  assert.equal(noteAction('  - [ ] 甲','check')?.text,'  - [x] 甲')
+  assert.equal(noteAction('正文','indent'),undefined)
+  assert.equal(noteAction('~~~\n- 甲','enter'),undefined)
+})
+test('同图多次插入可保存独立尺寸，既有图片兼容，纯文字不含尺寸与引用',async()=>{
+  const {noteImage,noteSections,plainNotes}=await import('../src/shared/transcript.ts')
+  const id='840ad147-b9b0-4fe0-bf80-d7807f6d928e'
+  const value='甲'+noteImage(id,50)+'乙'+noteImage(id)+'丙'+noteImage(id,300)
+  assert.deepEqual(noteSections(value).map(p=>[p.text,p.width]),[['甲',50],['乙',undefined],['丙',100],['',undefined]])
+  assert.equal(plainNotes(value),'甲\n[本地图片]\n乙\n[本地图片]\n丙\n[本地图片]\n')
+})
+
+test('笔记排版与正文一起保存，旧客户端改写时清理排版，移除会议后不留副本',()=>{
+  const store=new Store(':memory:')
+  try{
+    const id=store.create(fields).meeting.id
+    const layout=JSON.stringify({type:'doc',content:[{type:'paragraph',attrs:{audioMs:5120}}]})
+    store.note(id,'旧笔记')
+    assert.equal(store.detail(id).noteLayout,undefined)
+    store.note(id,'新笔记',layout)
+    assert.equal(store.detail(id).noteLayout,layout)
+    assert.throws(()=>store.note(id,'损坏','{'))
+    assert.equal(store.detail(id).notes,'新笔记')
+    store.note(id,'纯文本')
+    assert.equal(store.detail(id).noteLayout,undefined)
+    store.note(id,'新笔记',layout)
+    store.delete(id)
+    assert.equal(store.db.prepare('SELECT * FROM note_layout').all().length,0)
+  }finally{store.db.close()}
+})
+
+test('录音开始书写时打点，续写、停录、加载和撤销不覆盖时间',async()=>{
+  const {Schema}=await import('@tiptap/pm/model')
+  const {EditorState}=await import('@tiptap/pm/state')
+  const {history,undo,redo}=await import('@tiptap/pm/history')
+  const {noteTiming}=await import('../src/shared/note-timing.ts')
+  const schema=new Schema({nodes:{doc:{content:'paragraph+'},paragraph:{content:'text*',attrs:{audioMs:{default:null}}},text:{}}})
+  let ms:number|null=500
+  let state=EditorState.create({schema,plugins:[noteTiming(()=>ms),history()]})
+  state=state.apply(state.tr.insertText('旧笔记').setMeta('loadingNote',true).setMeta('addToHistory',false))
+  assert.equal(state.doc.firstChild?.attrs.audioMs,null)
+  state=state.apply(state.tr.split(4))
+  ms=17890
+  state=state.apply(state.tr.insertText('新内容'))
+  assert.equal(state.doc.lastChild?.attrs.audioMs,17890)
+  ms=20120
+  state=state.apply(state.tr.insertText('，续写'))
+  assert.equal(state.doc.lastChild?.attrs.audioMs,17890)
+  undo(state,tr=>{state=state.apply(tr)})
+  redo(state,tr=>{state=state.apply(tr)})
+  assert.equal(state.doc.lastChild?.attrs.audioMs,17890)
+  ms=null
+  state=state.apply(state.tr.insert(state.doc.content.size,schema.node('paragraph',null,schema.text('暂停'))))
+  assert.equal(state.doc.lastChild?.attrs.audioMs,null)
 })

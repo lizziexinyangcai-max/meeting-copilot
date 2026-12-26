@@ -83,6 +83,9 @@ try{
   assert.match(await (await fetch(origin+'/access/'+token+'/download/'+text)).text(),/本机网页笔记/)
   const audio=await call('export:meeting',meeting.id,'wav')
   assert.equal(Buffer.from(await (await fetch(origin+'/access/'+token+'/download/'+audio)).arrayBuffer()).subarray(0,2).toString(),'PK')
+  const layout=JSON.stringify({type:'doc',content:[{type:'paragraph',attrs:{audioMs:1200},content:[{type:'text',text:'本机网页笔记'}]}]})
+  await call('note:save',meeting.id,'本机网页笔记',layout)
+  assert.equal((await call('meeting:open',meeting.id)).noteLayout,layout)
   const backup=await call('backup:create')
   const backupDownload=await fetch(origin+'/access/'+token+'/download/'+backup)
   assert.equal(backupDownload.status,200)
@@ -101,6 +104,7 @@ try{
   }
   assert.equal(await call('web:restore-finish',restore),true)
   assert.equal((await call('meeting:open',meeting.id)).notes,'本机网页笔记')
+  assert.equal((await call('meeting:open',meeting.id)).noteLayout,layout)
   const note=await call('settings:board')
   assert(note===null||note.rows.length>=2)
   const board=await call('settings:public-board','cache')

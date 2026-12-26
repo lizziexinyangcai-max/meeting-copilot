@@ -1,7 +1,7 @@
 {
   "name": "meeting-copilot",
   "productName": "Meeting Copilot",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "license": "Apache-2.0",
   "private": true,
   "description": "Local-first meeting assistant for investment research and due diligence",
@@ -43,6 +43,13 @@
   "dependencies": {
     "@ai-ecoverse/wasm-webrtc-audio-processing": "2.1.0-2",
     "@hyzyla/pdfium": "3.0.1",
+    "@tiptap/core": "^3.35.3",
+    "@tiptap/extension-highlight": "^3.35.3",
+    "@tiptap/extension-list": "^3.35.3",
+    "@tiptap/extension-table": "^3.35.3",
+    "@tiptap/markdown": "^3.35.3",
+    "@tiptap/pm": "^3.35.3",
+    "@tiptap/starter-kit": "^3.35.3",
     "docx": "^9.5.1",
     "fflate": "0.8.3",
     "lucide-react": "^0.577.0",

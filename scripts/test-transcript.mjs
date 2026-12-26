@@ -20,7 +20,7 @@ try{
   assert.deepEqual(report.transcript,{follow:true,paused:true,resumed:true,sourceFilter:true,reopened:true})
   mkdirSync('work',{recursive:true})
   copyFileSync(join(dir,'workbench.png'),'work/transcript-test.png')
-  console.log('图文笔记、回车发送、摘要回听及逐字稿桌面验收通过。自动跟随、回看暂停、新发言计数、恢复、音源筛选和切换标签已验证。')
+  console.log('文档块排序、表格、图文撤销、回听标记、快捷插入、AI 选区确认和 Markdown 往返通过。回车发送、摘要回听及逐字稿桌面验收通过。自动跟随、回看暂停、新发言计数、恢复、音源筛选和切换标签已验证。')
 }finally{rmSync(dir,{recursive:true,force:true})}
 
 if(process.argv.includes('--import')){

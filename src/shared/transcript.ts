@@ -23,15 +23,17 @@ export function summaryText(raw:string,speaker:string){
 }
 
 // Notes store references only. Image bytes stay in the meeting's material store.
-const noteImagePattern=/!\[笔记图片\]\(mc-note:([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\)/g
-export const noteImage=(id:string)=>'![笔记图片](mc-note:'+id+')'
+const noteImagePattern=/!\[笔记图片\]\(mc-note:([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?:\?width=(100|[2-9]\d))?\)/g
+export const noteImage=(id:string,width?:number)=>'![笔记图片](mc-note:'+id+
+  (width!==undefined&&Number.isFinite(width)?'?width='+Math.max(20,Math.min(100,Math.round(width))):'')+')'
 export const plainNotes=(value:string)=>value.replace(noteImagePattern,'\n[本地图片]\n')
 export function noteSections(value:string){
-  const sections:{start:number;text:string;image?:string}[]=[]
+  const sections:{start:number;text:string;image?:string;width?:number}[]=[]
   let start=0
   for(const match of value.matchAll(noteImagePattern)){
-    sections.push({start,text:value.slice(start,match.index),image:match[1]})
+    sections.push({start,text:value.slice(start,match.index),image:match[1],width:match[2]?Number(match[2]):undefined})
     start=match.index+match[0].length
   }
-  return [...sections,{start,text:value.slice(start),image:undefined}]
+  sections.push({start,text:value.slice(start)})
+  return sections
 }

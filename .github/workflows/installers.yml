@@ -1,6 +1,11 @@
 name: Build desktop installers
 on:
   workflow_dispatch:
+    inputs:
+      local_arm:
+        type: boolean
+        description: Supply the tested Apple silicon DMG and final SHA256SUMS manually before publishing
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -12,10 +17,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {runner: macos-15, platform: macOS-arm64}
-          - {runner: macos-15-intel, platform: macOS-x64}
-          - {runner: windows-latest, platform: Windows-x64}
+        runner: ${{ fromJSON(inputs.local_arm && '["macos-15-intel","windows-latest"]' || '["macos-15","macos-15-intel","windows-latest"]') }}
+    env:
+      PLATFORM: ${{ matrix.runner == 'windows-latest' && 'Windows-x64' || matrix.runner == 'macos-15-intel' && 'macOS-x64' || 'macOS-arm64' }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
     steps:
@@ -34,7 +38,7 @@ jobs:
         run: |
           npm run setup:electron
           npm run installer:mac
-          test -f outputs/Meeting-Copilot-*-${{ matrix.platform }}.dmg
+          test -f outputs/Meeting-Copilot-*-${{ env.PLATFORM }}.dmg
           set -e
           mount="$(mktemp -d)"
           hdiutil attach -readonly -nobrowse -mountpoint "$mount" outputs/Meeting-Copilot-*-macOS-*.dmg
@@ -45,7 +49,9 @@ jobs:
           test -f "$app/Contents/Resources/app/THIRD-PARTY-NOTICES.txt"
           test ! -e "$app/Contents/Resources/app/speaker-model.onnx"
           test ! -e "$app/Contents/Resources/app/launcher.json"
-          MC_TEST_EXECUTABLE="$app/Contents/MacOS/Electron" node scripts/test-setup.mjs --public-only --worklet
+          export MC_TEST_EXECUTABLE="$app/Contents/MacOS/Electron"
+          node scripts/test-setup.mjs --public-only --worklet
+          node scripts/test-transcript.mjs --import
       - name: Install and test the Windows application
         if: runner.os == 'Windows'
         shell: pwsh
@@ -58,8 +64,8 @@ jobs:
           $setup = (Get-Item outputs/*-Setup.exe).FullName
           # Exercise a real upgrade from the previous stable release.
           $old = Join-Path $env:RUNNER_TEMP 'previous-setup.exe'
-          Invoke-WebRequest -Uri 'https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.5.1/Meeting-Copilot-1.5.1-Windows-x64-Setup.exe' -OutFile $old -MaximumRetryCount 2
-          if ((Get-FileHash $old -Algorithm SHA256).Hash -ne '2e7ecfae0d5946254361e3464faae62fa26aec2fa07ee015efd73fb1311a1c4a') { throw "Previous installer checksum mismatch" }
+          Invoke-WebRequest -Uri 'https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.6.0/Meeting-Copilot-1.6.0-Windows-x64-Setup.exe' -OutFile $old -MaximumRetryCount 2
+          if ((Get-FileHash $old -Algorithm SHA256).Hash -ne 'e69fbd8bb98a4a6a89e9ff9a152484b40f20092386c5b1335b7fd66aa5689b28') { throw "Previous installer checksum mismatch" }
           $install = Start-Process -FilePath $old -ArgumentList '/S' -PassThru -Wait
           if ($install.ExitCode -ne 0) { throw "Installation failed" }
           $dir = Join-Path $env:LOCALAPPDATA 'Programs/Meeting Copilot'
@@ -67,7 +73,7 @@ jobs:
           node scripts/test-setup.mjs --public-only --worklet
           if ($LASTEXITCODE -ne 0) { throw "Startup failed" }
           $manifest = Join-Path $dir 'resources/app/package.json'
-          if ((Get-Content -Raw $manifest | ConvertFrom-Json).version -ne '1.5.1') { throw "Wrong previous version" }
+          if ((Get-Content -Raw $manifest | ConvertFrom-Json).version -ne '1.6.0') { throw "Wrong previous version" }
           $expected = (Get-Content -Raw package.json | ConvertFrom-Json).version
           $upgrade = Start-Process -FilePath $setup -ArgumentList '/S /MCUPDATE' -PassThru
           if (!$upgrade.WaitForExit(120000) -or $upgrade.ExitCode -ne 0) { throw "Upgrade failed" }
@@ -81,7 +87,7 @@ jobs:
           if (!$window) { throw "Upgrade did not restart the desktop app" }
           Start-Sleep -Seconds 3
           if (!$window.CloseMainWindow() -or !$window.WaitForExit(30000)) { throw "Restarted window did not close" }
-          Write-Host "Verified 1.5.1 -> $expected and automatic relaunch"
+          Write-Host "Verified 1.6.0 -> $expected and automatic relaunch"
           node scripts/test-setup.mjs --public-only --worklet
           if ($LASTEXITCODE -ne 0) { throw "Upgrade startup failed" }
           node scripts/test-transcript.mjs --import
@@ -91,7 +97,7 @@ jobs:
           if ($uninstall.ExitCode -ne 0 -or (Test-Path $env:MC_TEST_EXECUTABLE) -or !(Test-Path (Join-Path $dir 'preserve.txt'))) { throw "Uninstall check failed" }
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.platform }}
+          name: ${{ env.PLATFORM }}
           compression-level: 0
           retention-days: 3
           if-no-files-found: error
@@ -110,16 +116,24 @@ jobs:
         with:
           merge-multiple: true
           path: release
-      - name: Attach exactly four verified downloads to an unpublished release
+      - name: Attach verified downloads to an unpublished release
         working-directory: release
         env:
+          LOCAL_ARM: ${{ inputs.local_arm }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
           version=$(gh api "repos/$GITHUB_REPOSITORY/contents/package.json?ref=$GITHUB_SHA" --jq .content | base64 -d | jq -r .version)
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           prefix="Meeting-Copilot-$version"
-          files=("$prefix-macOS-arm64.dmg" "$prefix-macOS-x64.dmg" "$prefix-Windows-x64-Setup.exe" "$prefix-Windows-x64.zip")
+          files=("$prefix-macOS-x64.dmg" "$prefix-Windows-x64-Setup.exe" "$prefix-Windows-x64.zip")
+          notes="Desktop installers pending review."
+          if [[ "$LOCAL_ARM" == true ]]; then
+            notes="Incomplete draft. Add the verified Apple silicon DMG and SHA256SUMS.txt for all four files before publishing."
+          else
+            files=("$prefix-macOS-arm64.dmg" "${files[@]}")
+          fi
           sha256sum "${files[@]}" > SHA256SUMS.txt
           sha256sum --check SHA256SUMS.txt
-          gh release create "v$version" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Meeting Copilot $version" --notes "Desktop installers pending review." "${files[@]}" SHA256SUMS.txt
+          if [[ "$LOCAL_ARM" != true ]]; then files+=(SHA256SUMS.txt); fi
+          gh release create "v$version" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Meeting Copilot $version" --notes "$notes" "${files[@]}"
