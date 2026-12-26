@@ -1,3 +1,4 @@
+import {audio,texts} from '../shared/meeting-cost.ts'
 import { captureTestWindow } from './smoke-capture.ts'
 import {recordingContextOptions} from '../shared/capture-policy.ts'
 import { writeFile } from 'node:fs/promises'
@@ -71,9 +72,9 @@ export async function checkSetup(window:BrowserWindow,dir:string){
     tracks.dispatchEvent(new Event('change',{bubbles:true}))
     await until(()=>el('.budget-amount').textContent.includes('3.33'),'双路费用未联动')
     el('[data-budget=prices]').click()
-    await until(()=>el('.price-list')?.children.length===9,'定价不全')
+    await until(()=>el('.price-list')?.children.length===${texts.length},'定价不全')
     el('.budget-heading button:nth-child(2)').click()
-    await until(()=>el('.price-list')?.children.length===4,'转写价目不全')
+    await until(()=>el('.price-list')?.children.length===${audio.length},'转写价目不全')
     el('[data-budget=aa]').click()
     await until(()=>el('.aa-panel a'),'榜单未显示')
     require(!el('.aa-panel input[type=password]')&&!el('.aa-browser'),'榜单仍要求密钥或自动打开官网')
@@ -173,6 +174,14 @@ export async function checkSetup(window:BrowserWindow,dir:string){
       for(const box of document.querySelectorAll('.meeting-budget,.budget-details,.price-list,.cost-plan,.aa-panel,.budget-controls'))
         require(box.scrollWidth<=box.clientWidth+1,'窄窗口超出边界 '+box.className)
     }
+    const filter=el('.provider-sheet:not([hidden]) input[type=search]')
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(filter,'sonnet')
+    filter.dispatchEvent(new Event('input',{bubbles:true}))
+    await until(()=>el('[data-provider=claude]')&&!el('[data-provider=ollama]'),'服务商搜索未过滤')
+    el('[data-provider=claude]').click()
+    await until(()=>el('[data-provider=claude][aria-pressed=true]')&&el('[data-provider=ollama]'),'选择后未恢复列表')
+    require(el('.provider-sheet:not([hidden]) .api-destination code').textContent==='https://api.anthropic.com/v1','模型地址不对')
+    require(!el('[name=llm-key]').value,'切换后不应带入旧密钥')
     el('[data-provider=ollama]').click()
     await until(()=>el('[data-provider=ollama][aria-pressed=true]'),'Ollama 未选中')
     require(!el('.provider-sheet:not([hidden]) .billing'),'本机服务不应显示充值链接')
@@ -199,7 +208,7 @@ export async function checkSetup(window:BrowserWindow,dir:string){
       title.dispatchEvent(new Event('input',{bubbles:true}))
       await new Promise(r=>setTimeout(r,70))
       form.requestSubmit()
-      if(name==='已有录音')await until(()=>button('仅保存到本机'),'未进入导入面板')
+      if(name==='已有录音')await until(()=>el('dialog[open] .audio-drop'),'未进入导入面板')
       else{
         await until(()=>el('dialog .mode-card.selected'),'未打开录音设置')
         require(el('dialog .mode-card.selected').innerText.includes(name==='线上会议'?'双音源':'仅麦克风'),'默认音源错误')

@@ -34,8 +34,8 @@ async function alreadyImported(store:Store,root:string,id:string,source:string,f
   if(!matched)return false
   const buffer=Buffer.alloc(CHUNK_FRAMES*2)
   candidate:for(let i=0;i+length<=parts.length;i++){
-    const before=parts[i-1]
-    if(before&&before.frames===CHUNK_FRAMES&&before.startFrame+before.frames===parts[i].startFrame&&i+length!==parts.length)continue
+    // A new file can begin immediately after a full two-second chunk.
+    // Compare complete decoded chunks even for a duplicate in the middle.
     for(let n=0;n<length;n++){
       const chunk=parts[i+n],offset=n*CHUNK_FRAMES*2
       const size=Math.min(buffer.length,wav.bytes-offset)
@@ -77,6 +77,8 @@ export async function importAudio(store: Store, dataRoot: string, audioRoot: str
     if(await alreadyImported(store,audioRoot,id,sourcePath,folder,file,wav))return 'duplicate' as const
     await mkdir(folder,{recursive:true,mode:0o700})
     await copyFile(sourcePath,saved)
+    store.db.prepare('INSERT OR REPLACE INTO recording_parts(meeting_id,first,frames,name) VALUES(?,?,?,?)')
+      .run(id,base,wav.bytes/2,basename(sourcePath))
     await (async () => {
       while (frames < wav.bytes/2) {
         const count = Math.min(CHUNK_FRAMES,wav.bytes/2-frames)
@@ -94,6 +96,10 @@ export async function importAudio(store: Store, dataRoot: string, audioRoot: str
     store.update(id,{durationMs:msOf(base+frames),status:'review'})
     return true as const
   } catch (error) {
+    if (!frames) {
+      await rm(saved,{force:true}).catch(()=>{})
+      store.db.prepare('DELETE FROM recording_parts WHERE meeting_id=? AND first=?').run(id,base)
+    }
     if (frames) {
       store.update(id,{durationMs:msOf(base+frames),status:'review'})
       store.warning(id,'导入中断，已写入的音频片段仍可回听。')

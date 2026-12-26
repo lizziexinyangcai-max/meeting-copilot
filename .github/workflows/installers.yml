@@ -64,8 +64,8 @@ jobs:
           $setup = (Get-Item outputs/*-Setup.exe).FullName
           # Exercise a real upgrade from the previous stable release.
           $old = Join-Path $env:RUNNER_TEMP 'previous-setup.exe'
-          Invoke-WebRequest -Uri 'https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.6.0/Meeting-Copilot-1.6.0-Windows-x64-Setup.exe' -OutFile $old -MaximumRetryCount 2
-          if ((Get-FileHash $old -Algorithm SHA256).Hash -ne 'e69fbd8bb98a4a6a89e9ff9a152484b40f20092386c5b1335b7fd66aa5689b28') { throw "Previous installer checksum mismatch" }
+          Invoke-WebRequest -Uri 'https://github.com/lizziexinyangcai-max/meeting-copilot/releases/download/v1.7.0/Meeting-Copilot-1.7.0-Windows-x64-Setup.exe' -OutFile $old -MaximumRetryCount 2
+          if ((Get-FileHash $old -Algorithm SHA256).Hash -ne '927aa9705b5ff80aa31dbe1a37d2eb9f3bc103d3758daef35ee5396c5de4f137') { throw "Previous installer checksum mismatch" }
           $install = Start-Process -FilePath $old -ArgumentList '/S' -PassThru -Wait
           if ($install.ExitCode -ne 0) { throw "Installation failed" }
           $dir = Join-Path $env:LOCALAPPDATA 'Programs/Meeting Copilot'
@@ -73,7 +73,7 @@ jobs:
           node scripts/test-setup.mjs --public-only --worklet
           if ($LASTEXITCODE -ne 0) { throw "Startup failed" }
           $manifest = Join-Path $dir 'resources/app/package.json'
-          if ((Get-Content -Raw $manifest | ConvertFrom-Json).version -ne '1.6.0') { throw "Wrong previous version" }
+          if ((Get-Content -Raw $manifest | ConvertFrom-Json).version -ne '1.7.0') { throw "Wrong previous version" }
           $expected = (Get-Content -Raw package.json | ConvertFrom-Json).version
           $upgrade = Start-Process -FilePath $setup -ArgumentList '/S /MCUPDATE' -PassThru
           if (!$upgrade.WaitForExit(120000) -or $upgrade.ExitCode -ne 0) { throw "Upgrade failed" }
@@ -87,7 +87,7 @@ jobs:
           if (!$window) { throw "Upgrade did not restart the desktop app" }
           Start-Sleep -Seconds 3
           if (!$window.CloseMainWindow() -or !$window.WaitForExit(30000)) { throw "Restarted window did not close" }
-          Write-Host "Verified 1.6.0 -> $expected and automatic relaunch"
+          Write-Host "Verified 1.7.0 -> $expected and automatic relaunch"
           node scripts/test-setup.mjs --public-only --worklet
           if ($LASTEXITCODE -ne 0) { throw "Upgrade startup failed" }
           node scripts/test-transcript.mjs --import

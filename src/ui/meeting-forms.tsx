@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
-import { AudioLines, Mic, MonitorSpeaker, ShieldCheck } from 'lucide-react'
-import type { AgentPolicy, MeetingDetail, MeetingFields, Mode, ModelDestination, Settings, Template } from '../shared/types'
+import { useEffect, useRef, useState } from 'react'
+import { Upload, X, ArrowUp, ArrowDown, GripVertical, AudioLines, Mic, MonitorSpeaker, ShieldCheck } from 'lucide-react'
+import type { AgentPolicy, RecordingChoice, MeetingDetail, MeetingFields, Mode, ModelDestination, Settings, Template } from '../shared/types'
 import { useSavedAsr } from './saved-asr'
 import { browserEdition, windowsDesktop } from '../web/client'
-import { errorText, go, meetingTypes, Modal, type Notify } from './base'
+import { api, clock, type Seek, errorText, go, meetingTypes, Modal, type Notify } from './base'
 
 import {AgendaInput} from './agenda'
 import {agendaLines} from '../shared/diligence'
@@ -45,10 +45,100 @@ export function MeetingForm({initial,templates,onDismiss,onSubmit,isNew}: {initi
   </Modal>
 }
 
-export function AudioImportForm({detail,settings,progress,notify,onClose,onGenerate}:{
-  detail:MeetingDetail;settings:Settings|null;progress?:string;notify:Notify;onClose:()=>void;onGenerate:()=>void
+export function RecordingQueue({meetingId,disabled,setWorking,onSaved,notify,onPending}:{
+  meetingId?:string;onPending?:(pending:boolean)=>void;disabled:boolean;setWorking:(value:boolean)=>void;onSaved:(id:string)=>void;notify:Notify
+}){
+  const [choices,setChoices]=useState<RecordingChoice[]>([])
+  const [message,setMessage]=useState('')
+  const [progress,setProgress]=useState('')
+  const [over,setOver]=useState(false)
+  useEffect(()=>{onPending?.(choices.length>0)},[choices.length,onPending])
+  const pending=useRef(new Set<string>())
+  const dragging=useRef(-1)
+  const occupied=useRef(false)
+  useEffect(()=>()=>{void go('capture:forget',[...pending.current]).catch(()=>{})},[])
+  const pick=async(files?:File[])=>{
+    if(disabled||occupied.current)return
+    occupied.current=true;setWorking(true);setMessage('')
+    try{
+      const rows=files?await api.droppedRecordings!(files):await go('capture:pick')
+      rows.forEach(row=>pending.current.add(row.token))
+      setChoices(previous=>[...previous,...rows])
+    }catch(err){setMessage(errorText(err))}
+    finally{occupied.current=false;setWorking(false)}
+  }
+  const move=(from:number,to:number)=>{
+    if(disabled||from<0||to<0||to>=choices.length||from===to)return
+    const next=choices.slice()
+    next.splice(to,0,...next.splice(from,1))
+    setChoices(next)
+  }
+  const save=async()=>{
+    if(disabled||!choices.length||occupied.current)return
+    occupied.current=true;setWorking(true);setMessage('')
+    let id=meetingId,duplicates=0,added=0
+    const failed:string[]=[]
+    try{
+      for(const [i,row] of choices.entries()){
+        setProgress('正在导入 '+(i+1)+' / '+choices.length+' · '+row.name)
+        try{
+          const result=await go('capture:append',id??null,row.token)
+          id=result.id
+          if(result.duplicate)duplicates++;else added++
+        }catch(e){failed.push(row.name+' · '+errorText(e))}
+      }
+      await go('capture:forget',choices.map(c=>c.token))
+      pending.current.clear();setChoices([])
+      const report='已保存 '+added+' 段'+(duplicates?'，跳过 '+duplicates+' 段重复录音':'')
+      if(failed.length)setMessage(failed.join('；'))
+      notify(report+(failed.length?'，失败 '+failed.length+' 段。'+failed[0]:''),!!failed.length)
+      if(id&&added+duplicates)onSaved(id)
+    }catch(e){setMessage(errorText(e))}
+    finally{setWorking(false);setProgress('');occupied.current=false}
+  }
+  return <section className="recording-queue" aria-label="按顺序合并录音">
+    <button type="button" className={'audio-drop'+(over?' over':'')} disabled={disabled} onClick={()=>void pick()}
+      onDragOver={e=>{e.preventDefault();if(!disabled&&e.dataTransfer.types.includes('Files'))setOver(true)}}
+      onDragLeave={()=>setOver(false)} onDrop={e=>{e.preventDefault();setOver(false);if(e.dataTransfer.files.length)void pick(Array.from(e.dataTransfer.files))}}>
+      <Upload size={17}/><strong>{meetingId?'追加录音':'选择录音'}</strong><span>支持多选，也可拖入文件</span>
+    </button>
+    {!!choices.length&&<>
+      <small>按列表顺序{meetingId?'接到末尾':'合并到一场会议'}，拖动调整顺序。保存后再确认转写。</small>
+      <ol className="audio-rows">{choices.map((row,i)=><li key={row.token} draggable={!disabled}
+        onDragStart={e=>{dragging.current=i;e.dataTransfer.setData('text/plain',String(i))}}
+        onDragOver={e=>e.preventDefault()} onDragEnd={()=>{dragging.current=-1}}
+        onDrop={e=>{e.preventDefault();move(dragging.current,i);dragging.current=-1}}>
+        <GripVertical size={14}/><span>{i+1}</span><strong title={row.name}>{row.name}</strong>
+        <small>{(row.bytes/1048576).toFixed(1)} MB</small>
+        <button title="上移" disabled={disabled||i===0} onClick={()=>move(i,i-1)}><ArrowUp size={15}/></button>
+        <button title="下移" disabled={disabled||i===choices.length-1} onClick={()=>move(i,i+1)}><ArrowDown size={15}/></button>
+        <button title="移出列表" disabled={disabled} onClick={()=>{
+          pending.current.delete(row.token);void go('capture:forget',[row.token]).catch(()=>{})
+          setChoices(choices.filter(c=>c!==row))
+        }}><X size={15}/></button>
+      </li>)}</ol>
+      <button className="button primary save-recordings" disabled={disabled} onClick={()=>void save()}>{progress||'保存到本机 · '+choices.length+' 段'}</button>
+    </>}
+    {message&&<p role="alert" className="form-error">{message}</p>}
+  </section>
+}
+
+export function NewRecordingForm({onClose,onSaved,notify}:{onClose:()=>void;onSaved:(id:string)=>void;notify:Notify}){
+  const [busy,setBusy]=useState(false)
+  return <Modal title="从录音创建会议" onClose={()=>{if(!busy)onClose()}}>
+    <div className="form-body">
+      <RecordingQueue disabled={busy} setWorking={setBusy} onSaved={onSaved} notify={notify}/>
+      <small>以第一份成功导入的文件命名。录音先保存在本机，确认后才发送给转写服务。</small>
+    </div>
+  </Modal>
+}
+
+export function AudioImportForm({detail,seek,settings,progress,notify,onClose,onGenerate}:{
+  detail:MeetingDetail;seek:Seek;settings:Settings|null;progress?:string;notify:Notify;onClose:()=>void;onGenerate:()=>void
 }){
   const {meeting}=detail
+  const [pending,setPending]=useState(false)
+  useEffect(()=>{if(pending)setAllowed(false)},[pending])
   const [busy,setBusy]=useState<'import'|'asr'>()
   const [error,setError]=useState('')
   const [allowed,setAllowed]=useState(false)
@@ -105,22 +195,26 @@ export function AudioImportForm({detail,settings,progress,notify,onClose,onGener
       {processing&&<div className="import-status" role="status"><strong>{progress||'正在准备转写…'}</strong><small>可以关闭此窗口。请保持应用运行，转写进度也会显示在逐字稿上方。</small></div>}
       {imported&&!processing&&<p className="muted">{wasInterrupted?'上次转写中断。':''}录音已保存在本机，无需再选文件。继续转写会跳过已完成的部分。</p>}
       {previousError&&!processing&&!error&&<p className="form-error">上次豆包拒绝了文件转写请求（403）。可重试标准版，或在设置里测试录音文件密钥。若已配置实时转写，也可手动选「流式补转」。</p>}
-      {busy==='import'&&<p role="status">正在选择或检查音频，长录音需要一些时间，请勿重复导入。</p>}
-      {!processing&&selector(()=>{setAllowed(false);setError('')},locked)}
+      {!!detail.recordings?.length&&<ol className="audio-rows saved-recordings">{detail.recordings.map((row,i)=>
+        <li key={i}><button title="从这里回听" onClick={()=>{seek(row.startMs,'import');onClose()}} disabled={locked}>{clock(row.startMs)}</button>
+          <strong title={row.name}>{row.name}</strong><small>{clock(row.durationMs)}</small><small>{row.state}</small></li>)}</ol>}
+      {!browserEdition&&!processing&&<RecordingQueue meetingId={meeting.id} onPending={setPending} disabled={locked} notify={notify}
+        setWorking={v=>setBusy(v?'import':undefined)} onSaved={()=>{setAllowed(false);setError('')}}/>}
+      {!processing&&!pending&&selector(()=>{setAllowed(false);setError('')},locked)}
       {!canSend&&<p className="muted">{blocked}</p>}
-      {!processing&&<label className="check"><input type="checkbox" checked={allowed} disabled={locked||!canSend}
+      {!processing&&!pending&&<label className="check"><input type="checkbox" checked={allowed} disabled={locked||!canSend}
         onChange={e=>setAllowed(e.target.checked)}/><span>允许将待转写的录音和专业热词发送给 {provider}<small className="recipient">{destination?.baseUrl}</small></span></label>}
-      {!processing&&<div className="import-options">
-        {imported?<><button className="button primary" disabled={locked||!allowed||!canSend} onClick={()=>void act('transcribe')}>转写已导入的录音</button>
-          <details><summary>追加其他录音</summary>{pick}</details></>
-          :<>{pick}{!!detail.sources.length&&<button className="button" disabled={locked||!allowed||!canSend} onClick={()=>void act('transcribe')}>转写本场已保存的录音</button>}</>}
+      {!processing&&!pending&&<div className="import-options">
+        {browserEdition&&pick}
+        {!!detail.sources.length&&<button className="button primary" disabled={locked||!allowed||!canSend} onClick={()=>void act('transcribe')}>
+          {imported?'转写已导入的录音':'转写本场已保存的录音'}</button>}
       </div>}
       {!!detail.segments.length&&<p className="muted">已保存 {detail.segments.length} 条发言</p>}
       {error&&<p className="form-error" role="alert">{error}</p>}
     </div>
     <footer className="modal-actions">
       <button className="button" disabled={busy==='import'} onClick={onClose}>{processing?'在后台继续':'关闭'}</button>
-      <button className="button primary" disabled={locked||meeting.privateMode||(!detail.segments.length&&!detail.notes.trim())}
+      <button className="button primary" disabled={locked||pending||meeting.privateMode||(!detail.segments.length&&!detail.notes.trim())}
         onClick={onGenerate}>生成纪要</button>
     </footer>
   </Modal>

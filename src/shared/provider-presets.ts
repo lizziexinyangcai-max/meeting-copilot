@@ -9,10 +9,19 @@ export const deepseek = {
   chatModel:'deepseek-flash',
 }
 
+const visualModels=new Map<string,string[]>([
+  [deepseek.baseUrl,[deepseek.chatModel]],[deepseek.baseUrl+'/v1',[deepseek.chatModel]],
+  ['https://api.anthropic.com/v1',['claude-sonnet-4-6','claude-haiku-4-5-20251001']],
+  ['https://generativelanguage.googleapis.com/v1beta/openai',['gemini-helium','gemini-4-neon']],
+  ['https://ark.cn-beijing.volces.com/api/v3',['doubao-seed-2-1-lite-260915']],
+  ['https://open.bigmodel.cn/api/paas/v4',['glm-5.4']],
+  ['https://api.minimax.cn/v1',['MiniMax-M4','MiniMax-M3.1-Flash']],
+  ['https://api.mistral.ai/v1',['mistral-small-2603']],
+  ['https://api.openai.com/v1',['gpt-5-mini','gpt-5.4-mini']],
+])
 export function defaultVisionFor(baseUrl:string,model:string) {
   const endpoint=baseUrl.replace(/\/+$/,'')
-  return (endpoint===deepseek.baseUrl||endpoint===deepseek.baseUrl+'/v1')&&model===deepseek.chatModel
-    ?{baseUrl:endpoint,model}:undefined
+  return visualModels.get(endpoint)?.includes(model)?{baseUrl:endpoint,model}:undefined
 }
 
 export const doubaoFile = {

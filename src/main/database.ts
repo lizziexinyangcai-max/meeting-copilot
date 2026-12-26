@@ -73,6 +73,9 @@ export class Store {
     // Optional editor state. Keep the original Markdown readable by older releases.
     // Older writers also invalidate stale layout before writing the note.
     this.db.exec(`
+      CREATE TABLE IF NOT EXISTS recording_parts(
+        meeting_id TEXT REFERENCES meetings(id) ON DELETE CASCADE, first INTEGER NOT NULL,
+        frames INTEGER NOT NULL, name TEXT NOT NULL, PRIMARY KEY(meeting_id,first));
       CREATE TABLE IF NOT EXISTS note_layout(
         meeting_id TEXT PRIMARY KEY REFERENCES meetings(id) ON DELETE CASCADE, data TEXT NOT NULL);
       CREATE TRIGGER IF NOT EXISTS invalidate_note_layout AFTER UPDATE OF note ON meetings
@@ -135,11 +138,43 @@ export class Store {
   warning(id: string, message: string) {
     this.db.prepare('UPDATE meetings SET warning=? WHERE id=?').run(message,id)
   }
+  recordingParts(id:string) {
+    return this.db.prepare('SELECT first,frames,name FROM recording_parts WHERE meeting_id=? ORDER BY first').all(id) as
+      {first:number;frames:number;name:string}[]
+  }
+  recordings(id:string):import('../shared/types.ts').RecordingPart[] {
+    const metadata=new Map(this.recordingParts(id).map(row=>[row.first,row]))
+    const spans:{first:number;end:number;expected?:number;name:string}[]=[]
+    for(const chunk of this.audio(id,'import')){
+      const last=spans.at(-1), row=metadata.get(chunk.startFrame)
+      const end=chunk.startFrame+chunk.frames
+      if(!row&&last&&chunk.startFrame===last.end&&(!last.expected||last.end<last.expected))last.end=end
+      else spans.push({first:chunk.startFrame,end,name:row?.name??'历史导入录音',expected:row&&chunk.startFrame+row.frames})
+    }
+    const jobs=this.scopes(id).filter(j=>j.scope.startsWith('import:')).map(j=>{
+      const [,start,end]=j.scope.split(':')
+      return {start:Number(start),end:Number(end),status:j.status}
+    }).sort((a,b)=>a.start-b.start)
+    return spans.map(({first,end,name,expected})=>{
+      let cursor=first,failed=false,some=false
+      for(const job of jobs){
+        if(job.start>=end)break
+        if(job.end<=first)continue
+        if(job.status==='failed')failed=true
+        if(job.status!=='done')continue
+        some=true
+        if(job.start<=cursor)cursor=Math.max(cursor,job.end)
+      }
+      return {name,startMs:Math.round(first/16),durationMs:Math.round((end-first)/16),
+        state:expected&&expected!==end?'导入未完成':cursor>=end?'已转写':failed?'待重试':some?'已部分转写':'待转写'}
+    })
+  }
   detail(id: string): MeetingDetail {
     const meeting = this.get(id)
     const row = this.db.prepare('SELECT note,warning FROM meetings WHERE id=?').get(id) as {note:string;warning:string}
     const found = this.db.prepare('SELECT DISTINCT source FROM audio WHERE meeting_id=?').all(id)
     return {
+      recordings:found.some(row=>row.source==='import')?this.recordings(id):[],
       meeting, notes:row.note, warning:row.warning,
       noteLayout:(this.db.prepare('SELECT data FROM note_layout WHERE meeting_id=?').get(id) as DataRow|undefined)?.data,
       materialCount:Number(this.db.prepare('SELECT COUNT(*) AS n FROM materials WHERE meeting_id=?').get(id)?.n??0),

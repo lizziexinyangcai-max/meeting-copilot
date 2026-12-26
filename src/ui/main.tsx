@@ -7,7 +7,7 @@ import {
 } from 'lucide-react'
 import type { AppEvent, DocMode, InsightRuntime, Meeting, MeetingDetail, Mode, ModelDestination, SearchResult, Settings, Source, Template, TranslationRuntime } from '../shared/types'
 import { api, emptyMeeting, Empty, errorText, go, localDate, Modal, ResizeHandle, statusName, type Notify, type Seek } from './base'
-import { AudioImportForm, CaptureForm, MeetingForm } from './meeting-forms'
+import { NewRecordingForm, AudioImportForm, CaptureForm, MeetingForm } from './meeting-forms'
 import type { Scenario } from '../shared/readiness'
 import { Setup } from './setup'
 import { Library, Resources, SettingsPage, type LibraryPage } from './library'
@@ -28,7 +28,7 @@ const nav = [
 ] as const
 const availableNav=nav.filter(item=>!browserEdition||item.id!=='knowledge')
 type Activity = Record<string,{message:string;delta:string}>
-type DialogName = 'guided-create'|'create'|'edit'|'capture'|'generate'|'delete'|'agent-settings'|'audio-import'|null
+type DialogName = 'guided-create'|'create'|'edit'|'capture'|'generate'|'delete'|'agent-settings'|'audio-import'|'audio-new'|null
 
 function App(){
   const [meetings,setMeetings]=useState<Meeting[]>([])
@@ -348,13 +348,7 @@ function App(){
               onCreate={(scenario,privateMode)=>{setGuide({scenario,privateMode});setDialog('guided-create')}}/>:
           page==='knowledge'&&!browserEdition?<LocalLibrary notify={notify}/>:
           page==='templates'||page==='dictionary'?<Resources kind={page} templates={templates} notify={notify} onChange={loadTemplates}/>:
-            <Library onImport={()=>run(async()=>{
-              const id=await go('capture:import-new')
-              if(!id)return
-              if(selected.current){notify('已导入到「全部会议」，可稍后打开转写。');return}
-              openMeeting(id)
-              setDialog('audio-import')
-            })} onSetup={()=>navigate('setup')} page={page} meetings={meetings} query={query.trim()} results={search} onOpen={openMeeting} onNew={()=>setDialog('create')}/>}
+            <Library onImport={async()=>setDialog('audio-new')} onSetup={()=>navigate('setup')} page={page} meetings={meetings} query={query.trim()} results={search} onOpen={openMeeting} onNew={()=>setDialog('create')}/>}
       </main>
     </div>
     <RecorderBar capture={capture} busy={busy} title={activeTitle??''} onStart={current?()=>setDialog('capture'):undefined}
@@ -386,7 +380,8 @@ function App(){
         setDialog(null)
       }}/>}
     {dialog==='capture'&&current&&<CaptureForm preferred={preferred} meetingId={current.id} settings={settings} sensitive={current.privateMode} onClose={()=>{setPreferred(undefined);setDialog(null)}} onStart={start}/>}
-    {dialog==='audio-import'&&detail&&<AudioImportForm key={detail.meeting.id} detail={detail} settings={settings} progress={activity['asr-progress']?.message} notify={notify} onClose={()=>setDialog(null)} onGenerate={()=>{
+    {dialog==='audio-new'&&<NewRecordingForm notify={notify} onClose={()=>setDialog(null)} onSaved={id=>{openMeeting(id);setDialog('audio-import')}}/>}
+    {dialog==='audio-import'&&detail&&<AudioImportForm seek={seek} key={detail.meeting.id} detail={detail} settings={settings} progress={activity['asr-progress']?.message} notify={notify} onClose={()=>setDialog(null)} onGenerate={()=>{
       refresh(detail.meeting.id);showGenerate('detailed')
     }}/>}
     {dialog==='agent-settings'&&current&&<MeetingSettingsDialog meeting={current} notify={notify} onClose={()=>setDialog(null)}/>}

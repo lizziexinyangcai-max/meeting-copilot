@@ -37,7 +37,7 @@ jobs:
       - run: npm ci
       - run: npm run source:check
       - run: npm run typecheck
-      - run: node --experimental-transform-types --test tests/windows.test.ts tests/core.test.ts tests/provider-upgrade.test.ts tests/insights.test.ts tests/meeting-assistant.test.ts
+      - run: node --experimental-transform-types --test tests/windows.test.ts tests/core.test.ts tests/provider-upgrade.test.ts tests/provider-catalog.test.ts tests/insights.test.ts tests/meeting-assistant.test.ts
       - run: npm run package:win
       - name: Verify extracted desktop app without credentials
         shell: pwsh

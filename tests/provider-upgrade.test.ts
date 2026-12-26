@@ -473,3 +473,43 @@ test('旧版重复导入的两份完整相同录音只处理一次，断点重�
   assert.equal(store.segments(id).length,1)
   assert.match(store.detail(id).warning,/两份相同/)
 })
+
+test('多段录音按文件边界拼接，保留历史逐字稿，重试只提交失败段和新增段',{skip:!['darwin','win32'].includes(process.platform)},async t=>{
+  const {importAudio}=await import('../src/main/files.ts')
+  const {writeFile}=await import('node:fs/promises')
+  const root=await mkdtemp(join(tmpdir(),'mc-multi-'))
+  const store=new Store(':memory:')
+  t.after(async()=>{store.db.close();await rm(root,{recursive:true,force:true})})
+  const id=store.create(meeting).meeting.id
+  const add=async(n:number)=>{
+    const file=join(root,n+'.wav')
+    await writeFile(file,Buffer.concat([wavHeader(64000),Buffer.alloc(64000,n)]))
+    return importAudio(store,root,root,id,file)
+  }
+  await add(3);await add(2);await add(1)
+  assert.equal(await add(2),'duplicate')
+  assert.equal(store.detail(id).meeting.durationMs,6000)
+  const rows=()=>store.detail(id).recordings!
+  assert.deepEqual(rows().map(r=>[r.name,r.startMs,r.durationMs]),[['3.wav',0,2000],['2.wav',2000,2000],['1.wav',4000,2000]])
+  const calls:number[]=[]
+  const asr=new AsrJobs(store,root,async()=>({batchSeconds:120,async transcribeFile(wav){
+    const n=wav[44];calls.push(n)
+    if(calls.length===2)throw Error('test interrupted')
+    return [{text:'segment '+n}]
+  }}),()=>{})
+  await assert.rejects(asr.start(id,false,false,0,'import'),/test interrupted/)
+  assert.deepEqual(calls,[3,2,1])
+  assert.deepEqual(rows().map(r=>r.state),['已转写','待重试','已转写'])
+  const first=store.segments(id)[0]
+  await add(4)
+  await asr.start(id,false,false,0,'import')
+  assert.deepEqual(calls,[3,2,1,2,4])
+  assert.deepEqual(store.segments(id).map(s=>s.startMs),[0,2000,4000,6000])
+  assert.deepEqual(store.segments(id)[0],first)
+  assert.ok(rows().every(r=>r.state==='已转写'))
+  await asr.start(id,false,false,0,'import')
+  assert.equal(calls.length,5)
+  store.db.exec('DELETE FROM recording_parts')
+  assert.equal(rows()[0].name,'历史导入录音')
+  assert.equal(rows()[0].durationMs,8000)
+})

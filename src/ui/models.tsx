@@ -1,3 +1,4 @@
+import { defaultVisionFor } from '../shared/provider-presets'
 import { useEffect, useState } from 'react'
 import { providers, presetFor } from '../shared/provider-catalog'
 import { ProviderLinks } from './provider-settings'
@@ -37,14 +38,15 @@ export function Models({notify,onRefresh}:{notify:Notify;onRefresh:()=>Promise<u
           <label className="field">快速选择服务商<select value="" onChange={e=>{
             const p=providers.find(item=>item.id===e.target.value&&item.kind==='llm')
             if(!p)return
-            setKey('');setEdit({...edit,provider:p.baseUrl?p.name:'',name:p.baseUrl?p.name:'',baseUrl:p.baseUrl,model:p.models[0]?.id??'',vision:false,tools:false})
+            setKey('');setEdit({...edit,provider:p.baseUrl?p.name:'',name:p.baseUrl?p.name:'',baseUrl:p.baseUrl,model:p.models[0]?.id??'',vision:!!defaultVisionFor(p.baseUrl,p.models[0]?.id??''),tools:false})
           }}><option value="" disabled>选择后填入服务地址与默认模型</option>
             {providers.filter(p=>p.kind==='llm').map(p=><option key={p.id} value={p.id}>{p.name} · {p.tag}</option>)}
           </select></label>
           <ProviderLinks key={edit.baseUrl} preset={presetFor('llm',edit.baseUrl)}/>
+          <datalist id="task-models">{presetFor('llm',edit.baseUrl).models.map(m=><option key={m.id} value={m.id}/>)}</datalist>
           <div className="form-grid">
           {([['name','显示名称'],['provider','供应商'],['baseUrl','Base URL'],['model','Model ID']] as const).map(([field,title])=>
-            <label className="field" key={field}>{title}<input required value={edit[field]} onChange={e=>{if(field==='baseUrl')setKey('');setEdit({...edit,[field]:e.target.value})}}/></label>)}
+            <label className="field" key={field}>{title}<input required list={field==="model"?"task-models":undefined} value={edit[field]} onChange={e=>{if(field==='baseUrl')setKey('');setEdit({...edit,[field]:e.target.value,...(field==='model'?{vision:!!defaultVisionFor(edit.baseUrl,e.target.value)}:field==='baseUrl'?{vision:false}:{})})}}/></label>)}
           <label className="field">API Key<input autoComplete="off" type="password" value={key} onChange={e=>setKey(e.target.value)} placeholder="留空保留，可沿用同地址已存的文字密钥"/></label>
           {([['contextWindow','上下文窗口'],['maxOutput','最大输出 Token'],['timeoutMs','超时（毫秒）'],['meetingRequestLimit','单场调用上限（0 为不限）']] as const).map(([field,title])=>
             <label className="field" key={field}>{title}<input type="number" min={0} required value={edit[field]} onChange={e=>setEdit({...edit,[field]:Number(e.target.value)})}/></label>)}

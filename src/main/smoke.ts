@@ -33,13 +33,31 @@ export async function smokeCheck(window: BrowserWindow, dir: string, store: Stor
       const button=[...document.querySelectorAll('.library-tools button')].find(b=>b.textContent==='导入录音')
       if(!button)throw Error('缺少首页导入录音入口。')
       button.click()
-      for(let i=0;i<100;i++){
-        if(document.querySelector('dialog[open]')?.textContent.includes('转写已导入的录音'))return
-        await new Promise(resolve=>setTimeout(resolve,100))
+      const wait=async fn=>{
+        for(let i=0;i<100;i++){if(fn())return;await new Promise(resolve=>setTimeout(resolve,80))}
+        throw Error('未找到多段录音操作')
       }
-      throw Error('首页导入后未出现补转入口。')
+      await wait(()=>document.querySelector('.audio-drop'))
+      document.querySelector('.audio-drop').click()
+      await wait(()=>document.querySelectorAll('.recording-queue li').length===2)
+      document.querySelector('[title="下移"]').click()
+      await wait(()=>document.querySelector('.recording-queue li strong').textContent.includes('02'))
+      document.querySelector('.save-recordings').click()
+      const saved=()=>document.querySelectorAll('.saved-recordings li').length
+      await wait(()=>saved()===2&&document.querySelector('dialog[open]')?.textContent.includes('转写已导入的录音'))
+      const append=document.querySelector('.audio-drop')
+      if(!append?.textContent.includes('追加录音')||append.closest('details'))throw Error('原会议未直接显示追加入口')
+      append.click()
+      await wait(()=>document.querySelectorAll('.recording-queue li').length===3)
+      document.querySelector('[title="移出列表"]').click()
+      await wait(()=>document.querySelectorAll('.recording-queue li').length===2)
+      document.querySelector('.save-recordings').click()
+      await wait(()=>saved()===3&&!document.querySelector('.save-recordings'))
+      if(document.querySelector('dialog[open] input[type=checkbox]')?.checked)throw Error('追加后未重新确认发送授权。')
     })()`)
     const imported=store.detail(store.list().find(m=>m.id!==prior.meeting.id)!.id)
+    if(imported.recordings?.length!==3||!imported.recordings[2].name.includes('03')||!imported.recordings[0].name.includes('02')||imported.recordings[1].startMs!==1000)
+      throw Error('合并录音顺序或时间错误')
     if(!imported.sources.includes('import')||imported.segments.length||store.scopes(imported.meeting.id).length)
       throw Error('单独导入未保存或未授权即转写。')
     await writeFile(join(dir,'import.png'),(await captureTestWindow(web)).toPNG())
@@ -108,8 +126,11 @@ export async function smokeCheck(window: BrowserWindow, dir: string, store: Stor
       }
       await until(()=>modal()?.querySelector('input[type=checkbox]:enabled'),'豆包转写凭据不可用。')
       const savedFirst=${process.argv.includes('--smoke-saved-first')}
+      modal().querySelector('.audio-drop').click()
+      await until(()=>modal().querySelector('.save-recordings'),'未显示录音列表')
+      modal().querySelector('.save-recordings').click()
+      await until(()=>button('转写已导入的录音')&&!button('关闭').disabled,'未完成录音导入')
       if(savedFirst){
-        button('仅保存到本机').click()
         await until(()=>button('转写已导入的录音')&&!button('关闭').disabled,'未出现已导入的录音。')
         const saved=await copilot.invoke('meeting:open',${JSON.stringify(id)})
         if(saved.meeting.status!=='review'||saved.segments.length)throw Error('仅导入时不应自动转写。')
@@ -124,7 +145,7 @@ export async function smokeCheck(window: BrowserWindow, dir: string, store: Stor
       mode.value=method
       mode.dispatchEvent(new Event('change',{bubbles:true}))
       await until(()=>modal().textContent.includes(method==='standard'?'/auc/bigmodel/submit':'/sauc/bigmodel_async'),'转写目标不匹配。')
-      const confirm=button(savedFirst?'转写已导入的录音':'选择录音并用豆包转写')
+      const confirm=button('转写已导入的录音')
       if(!confirm?.disabled)throw Error('导入转写需确认发送。')
       modal().querySelector('input[type=checkbox]').click()
       await until(()=>!confirm.disabled,'确认后未能启动录音转写。')
@@ -225,7 +246,7 @@ export async function smokeCheck(window: BrowserWindow, dir: string, store: Stor
     await new Promise(r=>setTimeout(r,100))
     workspaceButton('导入录音整理纪要')?.click()
     await new Promise(r=>setTimeout(r,100))
-    if(!document.querySelector('dialog[open]')?.textContent.includes('仅保存到本机'))throw Error('会后录音窗口未打开。')
+    if(!document.querySelector('dialog[open] .audio-drop'))throw Error('会后录音窗口未打开。')
     document.querySelector('dialog[open] [aria-label="关闭"]').click()
     workspaceTab('会议笔记')?.click()
     tab('实时逐字稿').click()

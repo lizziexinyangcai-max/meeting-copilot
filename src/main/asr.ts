@@ -24,13 +24,13 @@ export function hasSignal(pcm: Buffer) {
 
 interface AsrBatch { scope:string; first:number; end:number; chunks:AudioChunk[] }
 
-export function planBatches(parts:AudioChunk[], jobs:{scope:string;status:string}[], source:Source, frames:number, final:boolean, fromFrame=0) {
+export function planBatches(parts:AudioChunk[], jobs:{scope:string;status:string}[], source:Source, frames:number, final:boolean, fromFrame=0, boundaries=new Set<number>()) {
   const spans:{first:number;end:number}[]=[]
   for (const part of parts) {
     const last=spans.at(-1)
     const end=part.startFrame+part.frames
     if(end<=fromFrame)continue
-    if(last && part.startFrame <= last.end)last.end=Math.max(end,last.end)
+    if(last && part.startFrame <= last.end && !boundaries.has(part.startFrame))last.end=Math.max(end,last.end)
     else spans.push({first:Math.max(fromFrame,part.startFrame),end})
   }
   const known=jobs.filter(job=>job.scope.startsWith(source+':')).map(job=>{
@@ -138,7 +138,8 @@ export class AsrJobs {
         state.dirty = false
         if (signal.aborted || this.store.get(id).privateMode) break
         const queues = (onlySource?[onlySource]:audioSources).map(source=>({source,work:planBatches(
-          imported??this.store.audio(id,source),this.store.scopes(id),source,RATE*(provider.batchSeconds??4),state.draining,fromFrame)}))
+          imported??this.store.audio(id,source),this.store.scopes(id),source,RATE*(provider.batchSeconds??4),state.draining,fromFrame,
+          source==='import'?new Set(this.store.recordingParts(id).map(row=>row.first)):undefined)}))
         const framesTotal=queues.reduce((total,queue)=>total+queue.work.reduce((sum,batch)=>sum+batch.end-batch.first,0),0)
         let framesDone=0,completed=0
         const batches=queues.reduce((n,q)=>n+q.work.length,0)

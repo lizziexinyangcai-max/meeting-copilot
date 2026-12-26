@@ -9,7 +9,7 @@ import { configuredProviders, hasFileKey, providerKey, updateProviderKeys, type 
 import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, nativeImage, nativeTheme, powerSaveBlocker, protocol, session, shell, systemPreferences, Tray } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { cp, mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises'
+import { cp, stat, mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { basename, extname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { Readable } from 'node:stream'
@@ -332,10 +332,29 @@ async function initialize() {
       return '已校验并保存到下载目录。'
     }finally{percent=-1;win?.setProgressBar(-1)}
   }
-  const chooseRecording=async()=>smoke&&fixture&&(checkImport||process.argv.includes('--smoke-offline-import'))?fixture:
-    (await dialog.showOpenDialog(view(),{properties:['openFile'],filters:[
-      {name:'音频',extensions:['wav','mp3','m4a','aac','aiff','flac']},
-    ]})).filePaths[0]
+  // Only native picker results and OS-dropped files can create a one-use capability.
+  const pendingAudio=new Map<string,string>()
+  const extensions=['wav','mp3','m4a','aac','aiff','flac']
+  const stageAudio=async(paths:string[])=>{
+    if(!Array.isArray(paths)||paths.length>100)throw Error('一次最多选择 100 个文件。')
+    const entries=await Promise.all(paths.map(async path=>{
+      if(!path||!extensions.includes(extname(path).slice(1).toLowerCase()))throw Error('请选择 WAV、MP3、M4A、AAC、AIFF 或 FLAC 音频。')
+      const info=await stat(path).catch(()=>null)
+      if(!info?.isFile())throw Error('录音文件无法读取。')
+      return {token:randomUUID(),name:basename(path),bytes:info.size}
+    }))
+    entries.forEach((entry,i)=>pendingAudio.set(entry.token,paths[i]))
+    return entries
+  }
+  let fixturePicked=false
+  const chooseRecordings=async()=>{
+    if(smoke&&fixture&&(checkImport||process.argv.includes('--smoke-offline-import'))){
+      const names=fixturePicked?['--extra-fixture=','--append-fixture=']:['--extra-fixture=']
+      fixturePicked=true
+      return [fixture,...names.flatMap(prefix=>process.argv.filter(arg=>arg.startsWith(prefix)).map(arg=>arg.slice(prefix.length)))]
+    }
+    return (await dialog.showOpenDialog(view(),{properties:['openFile','multiSelections'],filters:[{name:'音频',extensions}]})).filePaths
+  }
   const handlers: HandlerTable = {
     'feishu:get':()=>feishu.settings(),
     'feishu:save':async(input,key)=>{
@@ -563,30 +582,32 @@ async function initialize() {
       await speakers.refresh(id,true)
       return store.segments(id).filter(item=>item.speaker?.local==='matched').length
     },
-    'capture:import-new':async()=>{
-      if(busy())throw Error('请等待录音、转写或其他任务完成后再导入。')
-      const path=await chooseRecording()
-      if(!path)return null
-      if(busy())throw Error('请等待当前任务结束。')
+    'capture:pick':async()=>stageAudio(await chooseRecordings()),
+    'capture:forget':tokens=>{for(const token of tokens)pendingAudio.delete(token)},
+    'capture:append':async(existing,token)=>{
+      if(existing)idle(existing)
+      if(recording.active||filesBusy||(!existing&&busy()))throw Error('请等待当前录音或任务结束。')
+      const path=pendingAudio.get(token)
+      if(!path)throw Error('录音选择已失效，请重新选择。')
+      pendingAudio.delete(token)
       const title=basename(path,extname(path)).trim()||'导入录音'
-      const {meeting:{id}}=store.create({title,type:'其他',company:'',industry:'',startedAt:new Date().toISOString(),
-        location:'',interviewee:'',participants:'',tags:'',background:'',project:'',templateId:'pitch',privateMode:false})
+      const id=existing||store.create({title,type:'其他',company:'',industry:'',startedAt:new Date().toISOString(),
+        location:'',interviewee:'',participants:'',tags:'',background:'',project:'',templateId:'pitch',privateMode:false}).meeting.id
       filesBusy=true
       try{
-        await importAudio(store,root,audio,id,path)
-        return id
+        return {id,duplicate:await importAudio(store,root,audio,id,path)==='duplicate'}
       }catch(error){
-        if(!store.audio(id).length)store.delete(id)
+        if(!existing&&!store.audio(id).length)store.delete(id)
         throw error
-      }finally{filesBusy=false;changed()}
+      }finally{filesBusy=false;changed(id)}
     },
     'capture:import':async id=>{
       idle(id)
-      const path=await chooseRecording()
-      if(!path)return false
-      idle(id);filesBusy=true
-      try {return await importAudio(store,root,audio,id,path)}
-      finally {filesBusy=false;changed(id)}
+      const {filePaths}=await dialog.showOpenDialog(view(),{properties:['openFile'],filters:[{name:'音频',extensions}]})
+      const [row]=await stageAudio(filePaths)
+      if(!row)return false
+      try{return (await handlers['capture:append'](id,row.token)).duplicate?'duplicate':true}
+      finally{pendingAudio.delete(row.token)}
     },
     'asr:retry':async(id,rebuild,allowed,target)=>{
       idle(id);consent(id,allowed)
@@ -807,6 +828,10 @@ async function initialize() {
     'app:privacy':kind=>shell.openExternal(windows?(kind==='mic'?'ms-settings:privacy-microphone':'ms-settings:sound'):'x-apple.systempreferences:com.apple.preference.security?'+(kind==='mic'?'Privacy_Microphone':'Privacy_ScreenCapture')),
   }
   const allowed = (url?: string) => !!url && url.split('#')[0]===uiUrl
+  ipcMain.handle('meeting-copilot:drop-recordings',(event,paths)=>{
+    if(installing||restoring||!allowed(event.senderFrame?.url)||event.sender!==win?.webContents)throw Error('无法导入。')
+    return stageAudio(paths)
+  })
   ipcMain.handle('meeting-copilot:invoke',(event,command,args)=>{
     if(installing || restoring || !allowed(event.senderFrame?.url) || event.sender!==win?.webContents || !Object.hasOwn(handlers,command)||!Array.isArray(args))throw Error('该操作不可用。')
     return (handlers[command as keyof Commands] as (...args:unknown[])=>unknown)(...args)
@@ -834,6 +859,7 @@ async function initialize() {
   })
   nativeTheme.themeSource=store.getSettings().theme
   const first=createWindow()
+  first.webContents.on('destroyed',()=>pendingAudio.clear())
   if(!smoke&&app.isPackaged&&preference())setTimeout(async()=>{
     if(updateBusy()||!win||!preference()||percent>=0)return
     const release=await checkRelease().catch(()=>null)

@@ -78,6 +78,7 @@ export function ProviderSettings({settings,onSave,onBack,notify,initial}:{settin
   const [theme,setTheme]=useState(settings.theme)
   const [pending,setPending]=useState<TestKind|'save'>()
   const [result,setResult]=useState<{kind:TestKind;ok:boolean;message:string}>()
+  const [search,setSearch]=useState('')
   const [saveError,setSaveError]=useState('')
   const frozen=!!pending||!!settings.credentialAccess
   const reset=()=>{setResult(undefined);setSaveError('')}
@@ -86,6 +87,7 @@ export function ProviderSettings({settings,onSave,onBack,notify,initial}:{settin
     reset()
   }
   const choose=(p:Preset)=>{
+    setSearch('')
     if(p.id===drafts[p.kind].preset.id)return
     if(p.kind==='asr'){setFileKey('');setClearFile(false)}
     patch(p.kind,draftFor(settings,p))
@@ -101,10 +103,10 @@ export function ProviderSettings({settings,onSave,onBack,notify,initial}:{settin
       if(!same&&(current.secret||current.clear||(kind==='asr'&&(fileKey||clearFile))))return false
       next[kind]={...(same?current:draftFor(settings,p)),model:plan[kind].model,chat:kind==='llm'?plan.chat:''}
     }
-    setDrafts(next);setActive('llm');setRevision(n=>n+1);reset()
+    setSearch('');setDrafts(next);setActive('llm');setRevision(n=>n+1);reset()
     return true
   }
-  const switchTo=(kind:ServiceKind)=>{setActive(kind);reset()}
+  const switchTo=(kind:ServiceKind)=>{setSearch('');setActive(kind);reset()}
   const fileSecret=clearFile?'':fileKey.trim()||undefined
   const test=async(kind:TestKind)=>{
     const service=kind==='chat'||kind==='llm'?'llm':'asr'
@@ -154,19 +156,26 @@ export function ProviderSettings({settings,onSave,onBack,notify,initial}:{settin
       const d=drafts[kind],p=d.preset
       const saved=hasSaved(settings,d)
       const custom=!p.baseUrl
+      const term=search.trim().toLowerCase()
+      const choices=providers.filter(o=>o.kind===kind&&[o.name,o.id,o.tag,o.baseUrl,...o.models.map(m=>m.label)].join(' ').toLowerCase().includes(term))
       const local=/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])([:/]|$)/i.test(d.baseUrl)
       const doubao=p.id==='doubao'
       const ready=!!d.baseUrl.trim()&&!!d.model.trim()&&(local||(!d.clear&&(saved||!!d.secret.trim())))
       const fileReady=!clearFile&&(!!settings.hasAsrFileKey||!!fileKey.trim())||ready
       return <fieldset className="provider-sheet" disabled={frozen} hidden={active!==kind} key={kind} aria-label={kind==='llm'?'文字服务配置':'转写服务配置'}>
         <div className="provider-heading"><h2>选择服务商</h2><small>费用由所选平台向你的账号收取，应用不代收。</small></div>
-        <div className="provider-options">{providers.filter(option=>option.kind===kind).map(option=>
+        <div className="provider-search">
+          <input type="search" aria-label="搜索服务商或模型" placeholder={kind==='llm'?'搜索服务商或模型，如 Claude、豆包、GLM':'搜索语音服务，如 Whisper、豆包'} value={search} onChange={e=>setSearch(e.target.value)}/>
+          <small>{choices.length} 项</small>
+        </div>
+        {!choices.length&&<p className="muted">未找到匹配项。<button type="button" className="text-button" onClick={()=>setSearch('')}>显示全部</button></p>}
+        <div className="provider-options">{choices.map(option=>
           <button key={option.id} data-provider={option.id} type="button" aria-pressed={option.id===p.id} onClick={()=>choose(option)}>
             <strong>{option.name}</strong><small>{settings.savedProviders?.includes(option.id)?'已存密钥':option.tag}</small>{option.id===p.id&&<Check size={15}/>}
           </button>)}</div>
         <div className="provider-config" key={p.id}>
           <div className="provider-account">
-            <h3>{custom?'兼容服务':p.id==='ollama'?'本地运行':p.name+' · 官方平台'}</h3>
+            <h3>{custom?'兼容服务':local?'本地运行':p.name+' · '+(kind==='llm'?'纪要与问答':'语音转写')}</h3>
             <p>{p.description}</p>
             <ProviderLinks preset={p}/>
             {p.links.billing&&<small>在浏览器中登录自己的账号，按需充值并创建密钥。已有密钥可直接填写。</small>}

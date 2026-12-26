@@ -56,13 +56,22 @@ function responseError(status: number) {
 }
 
 async function request(config: ProviderConfig, path: string, body: BodyInit, signal: AbortSignal, json = false) {
-  const url = validateBaseUrl(config.baseUrl) + path
+  const base=validateBaseUrl(config.baseUrl)
+  const url=base+path
+  const auth:Record<string,string>={}
+  if(base==='https://api.anthropic.com/v1'&&path==='/messages'){
+    auth['x-api-key']=config.key
+    auth['anthropic-version']='2023-06-01'
+  }else if(base==='https://api.deepgram.com/v1'&&path.startsWith('/listen?')){
+    auth.Authorization='Token '+config.key
+    auth['Content-Type']='audio/wav'
+  }else if(config.key)auth.Authorization='Bearer '+config.key
   for (let attempt=0; attempt<2; attempt++) {
     const timeout = AbortSignal.timeout(config.timeoutMs??(json ? 240000 : 45000))
     try {
       const response = await fetch(url,{
         method:'POST', body, redirect:'error', signal:AbortSignal.any([signal,timeout]),
-        headers:{...(config.key ? {Authorization:'Bearer '+config.key} : {}), ...(json ? {'Content-Type':'application/json'} : {})},
+        headers:{...auth, ...(json ? {'Content-Type':'application/json'} : {})},
       })
       if (response.ok) return response
       await response.body?.cancel()
@@ -120,19 +129,76 @@ export function parseTranscription(input: unknown): Recognition[] {
   return data.text.trim() ? [{text:data.text.trim()}] : []
 }
 
+function parsedJson(content:string) {
+  const value=content.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i,'$1')
+  try { JSON.parse(value) } catch { throw Error('模型服务未返回有效 JSON。') }
+  return value
+}
+
+async function claudeMessages(config:ProviderConfig,messages:LlmMessage[],options:LlmOptions){
+  const system=messages.filter(m=>m.role==='system').map(m=>m.content)
+  if(options.json)system.push('仅返回符合要求的 JSON，不附加说明或代码围栏。')
+  const turns=messages.filter(m=>m.role!=='system').map(({role,content,image})=>{
+    if(!image)return {role,content}
+    const match=/^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/=]+)$/.exec(image)
+    if(!match)throw Error('截图格式不支持。')
+    return {role,content:[{type:'image',source:{type:'base64',media_type:match[1],data:match[2]}},{type:'text',text:content}]}
+  })
+  const response=await request(config,'/messages',JSON.stringify({model:config.model,system:system.join('\n\n')||undefined,
+    messages:turns,stream:!!options.onDelta,max_tokens:config.maxTokens??(options.fast?4096:16384)}),options.signal,true)
+  let text='',stop=''
+  if(response.headers.get('content-type')?.includes('text/event-stream')){
+    if(!response.body)throw Error('模型服务返回了空响应。')
+    let complete=false
+    for await(const event of sseEvents(response.body)){
+      if(event.type==='error'||event.error)throw Error('Claude 输出中断，请重试。')
+      if(event.type==='content_block_delta'&&event.delta?.type==='text_delta'&&typeof event.delta.text==='string'){
+        text+=event.delta.text
+        options.onDelta?.(event.delta.text)
+      }
+      if(event.type==='message_delta')stop=event.delta?.stop_reason
+      if(event.type==='message_stop')complete=true
+    }
+    if(!complete)throw Error('Claude 输出未正常完成。')
+  }else{
+    const data=await response.json()
+    stop=data.stop_reason
+    if(Array.isArray(data.content))for(const block of data.content)if(block.type==='text'&&typeof block.text==='string')text+=block.text
+  }
+  if(stop==='max_tokens')throw Error('模型输出达到长度上限，请提高最大输出设置。')
+  if(!['end_turn','stop_sequence'].includes(stop)||!text.trim())throw Error('Claude 未返回完整文字。')
+  return options.json?parsedJson(text):text.trim()
+}
+
 export class CompatibleAsr implements AsrProvider {
   constructor(private config: ProviderConfig) {}
+  get batchSeconds(){
+    return ['https://api.groq.com/openai/v1','https://api.mistral.ai/v1','https://api.siliconflow.cn/v1','https://api.deepgram.com/v1'].includes(validateBaseUrl(this.config.baseUrl))?12:undefined
+  }
   async transcribeFile(wav: Uint8Array, options: ASROptions): Promise<Recognition[]> {
     const model = this.config.model
+    const base=validateBaseUrl(this.config.baseUrl)
+    if(base==='https://api.deepgram.com/v1'){
+      const params=new URLSearchParams({model,language:'multi',smart_format:'true',utterances:'true'})
+      const response=await request(this.config,'/listen?'+params,Uint8Array.from(wav),options.signal)
+      const {results}=await response.json()
+      const rows=results?.utterances
+      const segments=Array.isArray(rows)?rows.map(r=>({text:r?.transcript,start:r?.start,end:r?.end,confidence:r?.confidence})):undefined
+      return parseTranscription({text:results?.channels?.[0]?.alternatives?.[0]?.transcript,segments})
+    }
     const part = new FormData()
     part.append('file',new Blob([Uint8Array.from(wav)],{type:'audio/wav'}),'audio.wav')
     part.append('model',model)
-    const timestamped = model === 'whisper-1'
+    const timestamped = model === 'whisper-1'||(base==='https://api.groq.com/openai/v1'&&model.startsWith('whisper-large-'))
     const streaming = !!options.onPartial && /^(gpt-transcribe|gpt-4o-(mini-)?transcribe)$/.test(model)
-    part.append('response_format',timestamped ? 'verbose_json' : 'json')
-    if (timestamped) part.append('timestamp_granularities[]','segment')
-    if (streaming) part.append('stream','true')
-    if (options.words.length) part.append('prompt', options.words.join('、').slice(0,350))
+    if(base==='https://api.mistral.ai/v1'){
+      part.append('timestamp_granularities','segment')
+    }else if(base!=='https://api.siliconflow.cn/v1'){
+      part.append('response_format',timestamped ? 'verbose_json' : 'json')
+      if (timestamped) part.append('timestamp_granularities[]','segment')
+      if (streaming) part.append('stream','true')
+      if (options.words.length) part.append('prompt', options.words.join('、').slice(0,350))
+    }
     const response = await request(this.config,'/audio/transcriptions',part,options.signal)
     if (!response.headers.get('content-type')?.includes('text/event-stream')) return parseTranscription(await response.json())
     if (!response.body) throw Error('转写服务返回了空响应。')
@@ -153,7 +219,11 @@ export class CompatibleAsr implements AsrProvider {
 export class CompatibleLlm implements LlmProvider {
   constructor(private config: ProviderConfig) {}
   async complete(messages: LlmMessage[], options: LlmOptions): Promise<string> {
-    const host=new URL(this.config.baseUrl).hostname
+    const base=validateBaseUrl(this.config.baseUrl)
+    if(base==='https://api.anthropic.com/v1')return claudeMessages(this.config,messages,options)
+    const host=new URL(base).hostname
+    const promptJson=options.json&&['api.minimax.cn','tokenhub.tencentmaas.com','qianfan.baidubce.com','openrouter.ai','api.siliconflow.cn','api.grok.com'].includes(host)
+    if(promptJson)messages=[{role:'system',content:'只返回要求的合法 JSON，不要代码围栏或额外说明。'},...messages]
     const gpt5=host==='api.openai.com'&&this.config.model.startsWith('gpt-5')
     const response = await request(this.config,'/chat/completions',JSON.stringify({
       model:this.config.model,messages:messages.map(({role,content,image})=>({role,content:image?[{type:'text',text:content},{type:'image_url',image_url:{url:image}}]:content})),stream:!!options.onDelta,
@@ -161,7 +231,8 @@ export class CompatibleLlm implements LlmProvider {
       ...(host==='dashscope.aliyuncs.com'&&/^qwen-(plus|flash)$/.test(this.config.model)?{enable_thinking:false}:{}),
       ...(host==='api.moonshot.cn'&&this.config.model.startsWith('kimi-k3.1-pro')&&options.fast?{reasoning_effort:'low'}:{}),
       ...(options.fast && new URL(this.config.baseUrl).hostname==='api.deepseek.com' ? {thinking:{type:'disabled'}} : {}),
-      ...(options.json ? {response_format:{type:'json_object'}} : {}),
+      ...(options.fast&&['open.bigmodel.cn','ark.cn-beijing.volces.com'].includes(host)?{thinking:{type:'disabled'}}:{}),
+      ...(options.json&&!promptJson ? {response_format:{type:'json_object'}} : {}),
     }),options.signal,true)
     let content = ''
     if (response.headers.get('content-type')?.includes('text/event-stream')) {
@@ -185,9 +256,7 @@ export class CompatibleLlm implements LlmProvider {
       content = typeof choice?.message?.content === 'string' ? choice.message.content : ''
     }
     if (!content.trim()) throw Error('模型服务返回了空结果。')
-    if (options.json) {
-      try { JSON.parse(content) } catch { throw Error('模型服务未返回有效 JSON。') }
-    }
+    if (options.json) return parsedJson(content)
     return content.trim()
   }
 }

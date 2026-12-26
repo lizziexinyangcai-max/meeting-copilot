@@ -93,7 +93,10 @@ export interface ChatMessage {
   citations: string[]
   evidence: CitationMap
 }
+export type RecordingChoice={token:string;name:string;bytes:number}
+export type RecordingPart={name:string;startMs:number;durationMs:number;state:'已转写'|'待转写'|'已部分转写'|'待重试'|'导入未完成'}
 export interface MeetingDetail {
+  recordings?:RecordingPart[]
   meeting: Meeting
   notes: string
   noteLayout?:string
@@ -165,7 +168,9 @@ export interface Commands extends DesktopMaterialCommands, AgentPolicyCommands, 
   'app:privacy': { a: ['mic' | 'system']; r: void }
 }
 export interface DesktopDocumentCommands {
-  'capture:import-new':{a:[];r:string|null}
+  'capture:pick':{a:[];r:RecordingChoice[]}
+  'capture:forget':{a:[string[]];r:void}
+  'capture:append':{a:[string|null,string];r:{id:string;duplicate:boolean}}
   'agenda:read': {a:[string,ArrayBuffer];r:string}
   'materials:retry': {a:[string,string];r:Material}
   'app:update-now':{a:[string];r:string}
@@ -185,6 +190,7 @@ export interface DesktopDocumentCommands {
 }
 export interface DesktopApi {
   readonly platform?:string
+  droppedRecordings?:(files:File[])=>Promise<RecordingChoice[]>
   invoke<K extends keyof Commands>(command: K, ...args: Commands[K]['a']): Promise<Commands[K]['r']>
   subscribe(listener: (event: AppEvent) => void): () => void
 }

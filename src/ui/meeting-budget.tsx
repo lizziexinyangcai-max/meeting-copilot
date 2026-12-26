@@ -178,19 +178,19 @@ function Prices({usage}:{usage:Usage}){
   return <>
     <div className="budget-heading">
       <div className="budget-actions">{['文字模型','语音转写'].map((title,i)=><button key={title} aria-pressed={voice===!!i} onClick={()=>setVoice(!!i)}>{title}</button>)}</div>
-      <p>{voice?'每路音频 · 小时价或包月价':'每百万 Token · 输入 / 输出'} · {priceDate}</p>
+      <p>{voice?'每路音频 · 小时价或包月价':'每百万 Token · 输入 / 输出'} · 原有平台 {priceDate}，新增平台 2026-12-26</p>
     </div>
     <div className="price-list">{(voice?audio:texts).map(r=>{
       const sign=r.usd?'$':'¥'
       const rates='input' in r?textRate(r,usage.offPeak):undefined
       const price=rates?sign+rates.input+' / '+sign+rates.output:'monthly' in r&&r.monthly?'¥'+r.monthly+' / 并发 / 月':'hour' in r?'约 '+sign+r.hour+' / 小时':'待核价'
-      return <div key={r.model}>
+      return <div key={r.provider+r.model}>
         <div><strong>{r.name}</strong><small>{r.model}</small></div>
         <div><b>{price}</b><small><Source id={r.provider} label="官方定价"/></small></div>
         <div><strong>{r.use}</strong><small>{r.benefit}。{r.limit}。</small></div>
       </div>
     })}</div>
-    <p>{voice?'豆包按后付费计算。会后另用录音文件识别 2.0 标准版约 ¥0.80 / 音频小时，未计入实时成本。自定义转写按服务商报价。':
+    <p>{voice?'豆包按后付费计算。会后另用录音文件识别 2.0 标准版约 ¥0.80 / 音频小时，未计入实时成本。自定义及待核价项目请查服务商报价。':
       'DeepSeek 按'+(usage.offPeak?'空闲':'高峰')+'时段，千问按北京首档非思考计价。Ollama 适合本地处理，速度取决于硬件，电费与自定义服务费用需自估。'}</p>
   </>
 }
@@ -255,7 +255,7 @@ export function MeetingBudget({selection,overrides,disabled,apply}:{selection:Se
         </div>
         {!validRate&&<p role="alert">请输入大于 0 且不超过 100 的汇率，当前仍按 {usage.exchange} 估算。</p>}
         <p>只调整本页估算。按持续发言计算，分析间隔约 60 / 20 / 8 秒。每次输入 / 输出假设为分析 2,000 / 250、问答 4,000 / 500、纪要 18,000 / 2,000 Token。</p>
-        <p>按 {priceDate} 参考价、缓存未命中和示例汇率换算。合计用原值计算后取整到分。额外推理、缓存写入、翻译、图片、重试和套餐优惠另计。</p>
+        <p>按参考价、缓存未命中和示例汇率换算。合计用原值计算后取整到分。额外推理、缓存写入、翻译、图片、重试和套餐优惠另计。</p>
         <button className="text-button" onClick={()=>{setUsage(standardUsage);setRate(String(standardUsage.exchange))}}>恢复示例用量</button>
       </>}
       <Leaderboard active={panel==='aa'}/>
